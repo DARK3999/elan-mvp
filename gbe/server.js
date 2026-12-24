@@ -15,7 +15,9 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC_DIR = join(__dirname, 'public');
-const DATA_DIR = join(__dirname, 'data');
+// Dossier de données configurable : pointer GBE_DATA_DIR vers un disque
+// persistant (ex. Render Disk) pour conserver signalements & vocaux entre déploiements.
+const DATA_DIR = process.env.GBE_DATA_DIR || join(__dirname, 'data');
 const AUDIO_DIR = join(DATA_DIR, 'audio');
 const REPORTS_FILE = join(DATA_DIR, 'reports.json');
 const PORT = process.env.PORT || 3100;
@@ -80,6 +82,21 @@ function readBody(req, limit) {
   });
 }
 
+// Limite d'abus simple (en mémoire) : N requêtes / fenêtre par IP.
+const RL_WINDOW = 60 * 1000;
+const hits = new Map(); // ip -> [timestamps]
+function clientIp(req) {
+  const xf = (req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return xf || req.socket.remoteAddress || 'ip';
+}
+function rateLimited(req, max) {
+  const ip = clientIp(req), now = Date.now();
+  const arr = (hits.get(ip) || []).filter((t) => now - t < RL_WINDOW);
+  arr.push(now); hits.set(ip, arr);
+  if (hits.size > 5000) { for (const [k, v] of hits) if (!v.some((t) => now - t < RL_WINDOW)) hits.delete(k); }
+  return arr.length > max;
+}
+
 function aggregate(list) {
   const byType = {}, byZone = {};
   for (const r of list) {
@@ -92,6 +109,7 @@ function aggregate(list) {
 async function handleApi(req, res, url) {
   // Réception d'un signalement (public → privé). Pas de rediffusion.
   if (req.method === 'POST' && url.pathname === '/api/report') {
+    if (rateLimited(req, 20)) return sendJson(res, 429, { ok: false, error: 'trop de requêtes' });
     let payload;
     try { payload = JSON.parse((await readBody(req, 1_000_000)).toString('utf-8')); } catch { return sendJson(res, 400, { ok: false }); }
     const clean = sanitize(payload);
@@ -104,6 +122,7 @@ async function handleApi(req, res, url) {
 
   // Dépôt d'un fichier audio (témoignage). URL non devinable (UUID).
   if (req.method === 'POST' && url.pathname === '/api/audio') {
+    if (rateLimited(req, 10)) return sendJson(res, 429, { ok: false, error: 'trop de requêtes' });
     const ct = (req.headers['content-type'] || '').split(';')[0].trim();
     const ext = AUDIO_EXT[ct];
     if (!ext) return sendJson(res, 415, { ok: false, error: 'format audio non accepté' });
@@ -128,6 +147,8 @@ async function handleApi(req, res, url) {
 }
 
 async function serveAudio(req, res, url) {
+  // Témoignage sensible : lecture réservée à l'agent (clé requise).
+  if ((url.searchParams.get('key') || '') !== AGENT_KEY) { res.writeHead(401); return res.end('clé requise'); }
   const name = basename(decodeURIComponent(url.pathname));
   if (!/^[A-Za-z0-9._-]+$/.test(name)) { res.writeHead(400); return res.end('mauvais nom'); }
   try {

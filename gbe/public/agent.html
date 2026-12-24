@@ -56,6 +56,7 @@
 
   <script>
     var $ = function (s) { return document.querySelector(s); };
+    var KEY = '';
     function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
     function ago(ts){ var m=Math.round((Date.now()-ts)/60000); if(m<1)return "à l'instant"; if(m<60)return "il y a "+m+" min"; var h=Math.round(m/60); if(h<24)return "il y a "+h+" h"; return "il y a "+Math.round(h/24)+" j"; }
 
@@ -63,7 +64,7 @@
       fetch('api/reports?key=' + encodeURIComponent(key))
         .then(function (r) { if (r.status === 401) throw new Error('Clé invalide.'); return r.json(); })
         .then(function (j) {
-          sessionStorage.setItem('gbe_key', key);
+          KEY = key; sessionStorage.setItem('gbe_key', key);
           $('#gate').hidden = true; $('#app').hidden = false;
           render(j);
         })
@@ -91,7 +92,7 @@
           '<td><span class="tag">'+esc(L[it.type]||it.type)+'</span></td>' +
           '<td>'+esc(it.zone||'—')+'</td>' +
           '<td>'+(it.text?esc(it.text):'<span class="muted">—</span>')+
-               (it.audioUrl?'<br><audio controls preload="none" src="'+esc(it.audioUrl)+'"></audio>':'')+'</td>' +
+               (it.audioUrl?'<br><audio controls preload="none" src="'+esc(it.audioUrl)+'?key='+encodeURIComponent(KEY)+'"></audio>':'')+'</td>' +
           '</tr>';
       }).join('');
       $('#list').innerHTML = '<table><thead><tr><th>Reçu</th><th>Type</th><th>Zone</th><th>Récit / vocal</th></tr></thead><tbody>'+rows+'</tbody></table>';

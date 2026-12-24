@@ -35,6 +35,19 @@
 
   var selected = null, pendingAudio = null;
 
+  // ---------- Lecture vocale (synthèse) : pour celles qui ne lisent pas ----------
+  var speaking = false;
+  function stopSpeak() { try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {} speaking = false; }
+  function speak(text) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      if (speaking) { stopSpeak(); return; } // ré-appui = stop
+      var u = new SpeechSynthesisUtterance(text); u.lang = "fr-FR"; u.rate = 0.95;
+      u.onend = function () { speaking = false; };
+      speaking = true; window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
   // ---------- Construction des listes ----------
   function buildCats() {
     $("#cats").innerHTML = CATS.map(function (c) {
@@ -55,8 +68,12 @@
   }
   function buildGuides() {
     $("#guides").innerHTML = GUIDES.map(function (g, i) {
-      return '<details class="guide"' + (i === 0 ? ' open' : '') + '><summary>' + g.t + '</summary><p>' + g.b + '</p></details>';
+      return '<details class="guide"' + (i === 0 ? ' open' : '') + '><summary>' + g.t + '</summary><p>' + g.b +
+             '</p><button type="button" class="listen" data-i="' + i + '">🔊 Écouter</button></details>';
     }).join("");
+    Array.prototype.forEach.call(document.querySelectorAll("#guides .listen"), function (b) {
+      b.addEventListener("click", function () { var g = GUIDES[+b.getAttribute("data-i")]; speak(g.t + ". " + g.b); });
+    });
   }
 
   // ---------- Envoi du signalement ----------
@@ -126,6 +143,7 @@
 
   // ---------- Sortie rapide ----------
   function quickExit() {
+    stopSpeak();
     try { resetForm(); } catch (e) {}
     // remplace l'historique → le bouton "retour" ne ramène pas sur GBÈ
     location.replace("https://www.google.com/search?q=m%C3%A9t%C3%A9o+aujourd%27hui");
@@ -133,6 +151,7 @@
 
   // ---------- Navigation ----------
   function show(view) {
+    stopSpeak();
     var rep = view === "report";
     $("#viewReport").hidden = !rep; $("#viewHelp").hidden = rep;
     $("#tabReport").setAttribute("aria-selected", rep); $("#tabHelp").setAttribute("aria-selected", !rep);
@@ -148,6 +167,12 @@
   $("#sendBtn").addEventListener("click", send);
   $("#doneClose").addEventListener("click", function () { $("#done").hidden = true; show("report"); });
   $("#exitBtn").addEventListener("click", quickExit);
+  $("#listenReport").addEventListener("click", function () {
+    speak("Décris un fait. Tu restes anonyme : pas de nom, pas de numéro. Ton signalement part en confidence, il n'est jamais public. Choisis le type de fait, puis, si tu veux, écris ou parle avec le micro.");
+  });
+  $("#listenIntro").addEventListener("click", function () {
+    speak("Bienvenue sur GBÈ. Signaler en confidence, trouver de l'aide. Tu es anonyme : aucun compte, aucun nom, aucun numéro. Ton signalement n'est jamais public. Le bouton Quitter, en haut, ferme l'application d'un geste si quelqu'un approche.");
+  });
   // Touche Échap = sortie rapide (sur clavier)
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") quickExit(); });
 

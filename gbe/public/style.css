@@ -63,6 +63,14 @@ h1, h2 { font-family: var(--font-display); }
 .opt { font-weight: 400; color: var(--muted); font-size: .85rem; }
 .hint { font-size: .8rem; color: var(--muted); margin: .4rem 0 0; }
 .hint.center { text-align: center; margin-top: 1rem; }
+.listen {
+  display: inline-flex; align-items: center; gap: .35rem; margin: .5rem 0 0;
+  border: 1.5px solid var(--green); background: transparent; color: var(--green);
+  border-radius: 999px; padding: .4rem .9rem; font: inherit; font-weight: 700; font-size: .85rem; cursor: pointer;
+}
+.listen:active { background: var(--sel); }
+.guide .listen { margin: 0 .8rem .8rem; }
+.sheet .listen { margin-top: 1rem; }
 
 /* ---- Catégories (grille) ---- */
 .cats { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
