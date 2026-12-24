@@ -1,6 +1,7 @@
 # E-mail de prise de contact — Institut National de la Femme
 
-**À :** contact@inf.bj
+**À :** inf.contact@presidence.bj
+*(⚠️ ne PAS écrire à `contact@inf.bj` : le domaine `inf.bj` ne reçoit pas d'e-mails — Null MX. La boîte de l'INF est hébergée sur le domaine de la Présidence.)*
 **Objet :** Outil citoyen anonyme contre les VBG — proposition de présentation (15 min)
 
 ---

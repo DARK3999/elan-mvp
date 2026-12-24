@@ -3,7 +3,7 @@
 *Organisations repérées qui partagent la vision de GBÈ (anonymat, prise en charge des survivantes, droits des femmes). Les coordonnées précises sont à vérifier directement sur leurs sites/pages — cette liste est une base de prospection, pas un annuaire officiel.*
 
 ## Institution de référence
-- **Institut National de la Femme (INF)** — l'acteur central. Ligne verte **114** (gratuit), WhatsApp **01 51 07 88 88**, e-mail **contact@inf.bj**, site **inf.bj**. Porte la **plateforme nationale de référencement des VBG**. → *À contacter en premier* (voir `EMAIL-INF.md`).
+- **Institut National de la Femme (INF)** — l'acteur central. Ligne verte **114** (gratuit), WhatsApp **01 51 07 88 88**, e-mail **inf.contact@presidence.bj** (⚠️ pas `@inf.bj` — ce domaine ne reçoit pas d'e-mails), site **inf.bj**. Porte la **plateforme nationale de référencement des VBG**. → *À contacter en premier* (voir `EMAIL-INF.md`).
 
 ## ONG & réseaux béninois
 | Organisation | Ce qu'ils font | Pourquoi c'est pertinent |
