@@ -23,7 +23,7 @@
     { t: "Je suis en danger maintenant", b: "Mets-toi en lieu sûr si tu peux. Appelle le 117 (police). Préviens une personne de confiance de l'endroit où tu es." },
     { t: "J'ai subi une violence sexuelle", b: "Essaie de consulter un centre de santé au plus vite (dans les 72 h, un soignant peut agir pour ta santé). Garde, si possible, tes vêtements sans les laver." },
     { t: "Je veux porter plainte", b: "Tu peux aller à la police, à la gendarmerie, ou te faire accompagner par une association. Un certificat médical peut aider. Tu n'es pas obligée d'être seule." },
-    { t: "Je veux juste parler", b: "La ligne verte d'écoute (1443, à confirmer) et les associations peuvent t'écouter, sans te juger et sans t'obliger à rien." },
+    { t: "Je veux juste parler", b: "La ligne verte gratuite de l'Institut National de la Femme, le 114, et les associations peuvent t'écouter, sans te juger et sans t'obliger à rien." },
     { t: "Protéger une autre personne", b: "Si c'est une enfant ou une personne en danger, signale ici ou appelle le 117. Ton signalement reste anonyme." }
   ];
 

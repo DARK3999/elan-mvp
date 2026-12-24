@@ -53,7 +53,7 @@ GBÈ n'est pas « une application de plus ». Il apporte à l'INF trois choses q
 | **L'audio en langues locales** | Touche les femmes non lettrées — les plus exposées, les moins servies. |
 | **Des données agrégées en temps réel** | Une carte vivante des VBG par commune : pour cibler les actions, alerter, et objectiver auprès des bailleurs. |
 
-GBÈ se veut **complémentaire** des dispositifs existants (notamment la ligne verte nationale), pas concurrent : l'application oriente vers eux et peut, à terme, s'y connecter.
+GBÈ se veut **complémentaire** des dispositifs existants de l'INF — la **ligne verte gratuite 114**, le WhatsApp, et la **plateforme nationale de référencement des VBG** — et non concurrent : l'application oriente vers eux et peut, à terme, alimenter ou s'interconnecter à la plateforme nationale.
 
 ## 5. Protection, éthique et sécurité
 
