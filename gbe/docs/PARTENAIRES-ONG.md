@@ -8,8 +8,8 @@
 ## ONG & réseaux béninois
 | Organisation | Ce qu'ils font | Pourquoi c'est pertinent |
 |---|---|---|
-| **Alliance Droits & Santé (ADS)** — section Bénin (CeRADIS ONG, Scoutisme béninois, Le BACAR) | Plaidoyer pour la **prise en charge holistique** des survivant·e·s ; extension des centres intégrés (CIPEG-VBG) ; tables rondes & cafés-débats (2025) | Même objectif : mieux accompagner les victimes. GBÈ peut être un canal d'entrée vers leurs centres. Site : alliancedroitsetsante.equipop.org |
-| **Women Empowered Int'l (WE-ONG)** | Droits des femmes, lutte VBG, justice économique, sensibilisation en milieu universitaire | Cible jeunes femmes & étudiantes — public naturel de GBÈ. Site : womenempoweredint.org |
+| **CeRADIS ONG** (membre de l'Alliance Droits & Santé) | **Prise en charge holistique** des survivant·e·s ; appui aux centres intégrés (CIPEG-VBG) | Même objectif : mieux accompagner les victimes. GBÈ peut être un canal d'entrée vers leurs centres. Contact : **info@ceradis.org** · site ceradis.org *(e-mail de contact envoyé)* |
+| **Women Empowered Int'l (WE-ONG)** | Droits des femmes, lutte VBG, justice économique, sensibilisation en milieu universitaire | Cible jeunes femmes & étudiantes — public naturel de GBÈ. Contact : **info@womenempoweredint.org** · site womenempoweredint.org *(e-mail de contact envoyé)* |
 | **ONG Bon Secours** | Campagnes de sensibilisation VBG (16 jours d'activisme) | Relais de terrain et de sensibilisation |
 | **Association des Femmes Avocates du Bénin (AFA-B)** | Aide juridique aux femmes | Partenaire pour l'orientation « porter plainte » dans l'app |
 | **RIFONGA Bénin** | Réseau d'ONG et associations féminines | Accès à un réseau large d'associations |
