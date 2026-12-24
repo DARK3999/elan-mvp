@@ -1,20 +1,21 @@
 {
   "name": "gbe",
   "version": "0.1.0",
-  "description": "GBÈ — Réseau d'urgence solidaire hors-ligne, Made in Bénin (MVP PWA)",
+  "description": "GBÈ — signaler en confidence, trouver de l'aide. Outil citoyen anonyme contre les VBG, Made in Bénin.",
   "type": "module",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "node --watch server.js"
+    "dev": "node --watch server.js",
+    "test": "bash test/smoke.sh"
   },
   "keywords": [
-    "urgence",
-    "offline",
-    "pwa",
+    "vbg",
     "benin",
-    "mesh",
-    "entraide"
+    "anonyme",
+    "pwa",
+    "femmes",
+    "signalement"
   ],
   "author": "Aron Prince J. Vodounon",
   "license": "MIT"

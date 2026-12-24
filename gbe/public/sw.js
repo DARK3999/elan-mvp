@@ -2,8 +2,8 @@
 // On met en cache la coquille (HTML/CSS/JS/manifest/icône). Les appels /api/ et
 // /audio/ ne sont jamais mis en cache (données sensibles + temps réel).
 
-const CACHE = 'gbe-shell-v3';
-const SHELL = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon.svg'];
+const CACHE = 'gbe-shell-v5';
+const SHELL = ['./', './index.html', './style.css', './app.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './confidentialite.html'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

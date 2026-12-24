@@ -1,14 +1,33 @@
-# Déploiement GBÈ sur Render (plan gratuit).
+# Déploiement GBÈ sur Render.
 # Sur https://render.com : New → Blueprint → pointer sur ce dépôt.
-# Voir gbe/DEPLOY.md pour les détails et les limites du plan gratuit.
+# Voir gbe/DEPLOY.md pour les détails.
 services:
   - type: web
     name: gbe
     runtime: node
-    plan: free
+    plan: free                 # free = données effacées à chaque redéploiement + mise en veille.
     rootDir: gbe
     buildCommand: ""
     startCommand: node server.js
     envVars:
       - key: NODE_VERSION
         value: "22"
+      # Clé de l'espace agent (/agent). Render génère une valeur secrète forte,
+      # visible dans le dashboard Render → à communiquer uniquement aux agents habilités.
+      - key: GBE_AGENT_KEY
+        generateValue: true
+
+# ───────────────────────────────────────────────────────────────────────────
+# PRODUCTION (données qui restent) — à activer avant un vrai pilote.
+# Un disque persistant nécessite un plan payant (Starter). Pour l'activer :
+#   1) remplacer `plan: free` par `plan: starter` ci-dessus ;
+#   2) décommenter le bloc `disk` et la variable GBE_DATA_DIR ci-dessous.
+#
+#      - key: GBE_DATA_DIR
+#        value: /var/data
+#
+#    disk:
+#      name: gbe-data
+#      mountPath: /var/data
+#      sizeGB: 1
+# ───────────────────────────────────────────────────────────────────────────
