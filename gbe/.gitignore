@@ -1,5 +1,6 @@
 node_modules/
-data/feed.json
+data/
+data/reports.json
 data/audio/
 *.log
 .DS_Store

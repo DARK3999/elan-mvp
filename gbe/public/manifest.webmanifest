@@ -1,13 +1,13 @@
 {
-  "name": "GBÈ — Alerte citoyenne",
+  "name": "GBÈ",
   "short_name": "GBÈ",
-  "description": "Messagerie d'alerte et de signalement anonyme, pensée pour tout le monde. Made in Bénin.",
+  "description": "Signaler en confidence, trouver de l'aide. Anonyme. Made in Bénin.",
   "lang": "fr",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#eef3ec",
+  "background_color": "#f3f6f1",
   "theme_color": "#075f2c",
   "icons": [
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }

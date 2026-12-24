@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#075f2c">
-  <title>GBÈ — Alerte citoyenne</title>
-  <meta name="description" content="GBÈ — messagerie d'alerte et de signalement anonyme, Made in Bénin.">
+  <title>GBÈ</title>
+  <meta name="description" content="GBÈ — signaler en confidence, trouver de l'aide. Anonyme.">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icon.svg">
@@ -24,46 +24,85 @@
         <path d="M72 29 q9 14 0 28" stroke-width="3" opacity=".75"/>
       </g>
     </svg>
-    <div>
+    <div class="brand">
       <h1>GBÈ</h1>
-      <div class="sub">🔒 Anonyme · 🇧🇯</div>
+      <div class="sub">🔒 Confidentiel · 🇧🇯</div>
     </div>
     <span class="spacer"></span>
-    <span id="net" class="net" title="État réseau">●</span>
-    <button id="helpBtn" aria-label="Aide">? Aide</button>
+    <button id="exitBtn" class="exit" aria-label="Quitter rapidement">✕ Quitter</button>
   </header>
 
-  <div class="thread" id="thread" aria-live="polite">
-    <div class="empty" id="empty" hidden>
-      <div class="big">🛟</div>
-      <p><b>Bienvenue sur GBÈ.</b><br>Signale un fait ou lance une alerte, en restant anonyme.</p>
+  <nav class="tabs" role="tablist">
+    <button class="tab" id="tabReport" role="tab" aria-selected="true">Signaler</button>
+    <button class="tab" id="tabHelp" role="tab" aria-selected="false">Trouver de l'aide</button>
+  </nav>
+
+  <main class="scroll">
+    <!-- ===== VUE SIGNALER ===== -->
+    <section id="viewReport" class="view">
+      <p class="lede">Décris un fait. Tu restes <b>anonyme</b> — pas de nom, pas de numéro. Ton signalement part <b>en confidence</b>, il n'est jamais public.</p>
+
+      <h2 class="h">Quel type de fait&nbsp;?</h2>
+      <div class="cats" id="cats" role="group" aria-label="Type de violence"></div>
+
+      <h2 class="h">Où&nbsp;? <span class="opt">(facultatif)</span></h2>
+      <select id="zone" aria-label="Zone (département)"></select>
+      <p class="hint">On ne prend jamais ta position GPS. Le département suffit.</p>
+
+      <h2 class="h">Que s'est-il passé&nbsp;? <span class="opt">(facultatif)</span></h2>
+      <textarea id="msg" rows="3" maxlength="800" placeholder="Tu peux écrire… ou parler avec le micro ci-dessous."></textarea>
+
+      <div class="audio-block">
+        <button type="button" id="micBtn" class="mic-btn" aria-label="Enregistrer un témoignage vocal">🎤 <span>Parler</span></button>
+        <div class="audio-tag" id="audioTag" hidden><span>🔊 Vocal prêt</span><button type="button" id="audioRemove">retirer</button></div>
+      </div>
+      <p class="hint" id="recHint">Pour celles qui préfèrent parler. ⚠️ Une voix peut être reconnue.</p>
+
+      <label class="consent"><input type="checkbox" id="consent"> J'accepte que ce signalement soit transmis, de façon anonyme, à un service d'aide.</label>
+
+      <button type="button" id="sendBtn" class="primary" disabled>Transmettre en confidence</button>
+      <p class="hint center">Danger immédiat&nbsp;? Va dans <b>« Trouver de l'aide »</b> pour les numéros d'urgence.</p>
+    </section>
+
+    <!-- ===== VUE AIDE ===== -->
+    <section id="viewHelp" class="view" hidden>
+      <div class="urgent">
+        <h2>En cas de danger immédiat</h2>
+        <a class="call call-red" id="callPolice" href="tel:117"><span class="call-ico">🚨</span><span><b>Police secours — 117</b><br><small>Appel direct</small></span></a>
+        <a class="call" id="callLine" href="tel:1443"><span class="call-ico">☎️</span><span><b>Ligne verte VBG — 1443</b><br><small>Écoute &amp; orientation (à confirmer avec l'INF)</small></span></a>
+      </div>
+
+      <h2 class="h">Que faire&nbsp;?</h2>
+      <div class="guides" id="guides"></div>
+
+      <div class="disclaimer">
+        GBÈ oriente vers l'aide, il ne remplace pas la police, la justice ni les services de santé.
+        Les numéros et centres doivent être validés avec l'Institut National de la Femme avant usage réel.
+      </div>
+    </section>
+  </main>
+
+  <!-- ===== CONFIRMATION ===== -->
+  <div id="done" class="overlay" hidden>
+    <div class="sheet center">
+      <div class="big">✅</div>
+      <h2>Signalement transmis</h2>
+      <p>Ton message est parti <b>en confidence</b>. Tu n'es pas identifiée.</p>
+      <p class="hint">Si tu es en danger maintenant, appelle le <b>117</b>.</p>
+      <button id="doneClose" class="primary">Retour</button>
     </div>
   </div>
 
-  <div class="composer">
-    <div class="cat-row" id="cats" role="group" aria-label="Type d'alerte"></div>
-    <div class="region-row">
-      <select id="dept" aria-label="Ta région"></select>
-      <button type="button" id="sosBtn" class="sos-pill">🆘 SOS</button>
-    </div>
-    <div class="audio-tag" id="audioTag"><span id="audioLabel">🔊 Vocal prêt</span><button type="button" id="audioRemove">retirer</button></div>
-    <div class="send-row">
-      <button type="button" id="micBtn" class="icon-btn mic" aria-label="Message vocal">🎤</button>
-      <textarea id="msg" rows="1" maxlength="600" placeholder="Écris ici… (où, quoi, qui a besoin d'aide)"></textarea>
-      <button type="button" id="sendBtn" class="icon-btn" aria-label="Envoyer">➤</button>
-    </div>
-    <div class="warn" id="warn">Tu es anonyme. ⚠️ Un vocal peut faire reconnaître ta voix.</div>
-  </div>
-
-  <div id="help" class="overlay" hidden>
-    <div class="sheet" role="dialog" aria-modal="true">
-      <h2>Comment ça marche</h2>
-      <p><b>1.</b> Choisis le type en haut de la barre (info, inondation, secours, violence, dénoncer…).</p>
-      <p><b>2.</b> Choisis ta région (facultatif). On ne prend <b>pas</b> ta position GPS.</p>
-      <p><b>3.</b> Écris ton message, ou appuie sur 🎤 pour parler, puis ➤ pour envoyer.</p>
-      <p><b>Anonyme :</b> aucun compte, aucun nom. Personne ne peut t'identifier.</p>
-      <p><b>Danger immédiat :</b> le bouton 🆘 SOS.</p>
-      <button id="helpClose" class="btn">J'ai compris</button>
+  <!-- ===== INTRO / CONSENTEMENT (1re ouverture) ===== -->
+  <div id="intro" class="overlay" hidden>
+    <div class="sheet">
+      <div class="big center">🛟</div>
+      <h2>Bienvenue sur GBÈ</h2>
+      <p><b>Signaler en confidence. Trouver de l'aide.</b></p>
+      <p>✅ Tu es <b>anonyme</b> : aucun compte, aucun nom, aucun numéro.</p>
+      <p>🔒 Ton signalement n'est <b>jamais public</b>.</p>
+      <p>✕ Le bouton <b>Quitter</b> (en haut) ferme l'appli d'un geste si quelqu'un approche.</p>
+      <button id="introClose" class="primary">Commencer</button>
     </div>
   </div>
 

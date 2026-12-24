@@ -1,39 +1,41 @@
 # 🛟 GBÈ
 
-> **Garder la voix connectée.** Réseau d'urgence solidaire — Made in Bénin 🇧🇯
+> **Signaler en confidence. Trouver de l'aide.** Outil citoyen contre les violences basées sur le genre (VBG) — Made in Bénin 🇧🇯
 
-GBÈ est une application d'**urgence et d'entraide** pensée pour les jeunes et les
-habitants des zones à risque (inondations, incendies, coupures de réseau). Elle
-permet de **lancer des alertes** et de **faire passer l'information** — et elle
-reste **utilisable hors-ligne**.
+GBÈ (« gbè » : *la voix / la vie*, en fon) est une application mobile **simple,
+confidentielle et utilisable à la voix**, pensée pour une femme ou un témoin qui
+veut **signaler une violence sans être identifié(e)** et **trouver de l'aide près
+de chez soi**.
 
-*(« gbè » : en fon, la voix / la vie.)*
+Le projet est conçu pour être porté **avec l'Institut National de la Femme (INF)**
+et des organisations partenaires. Voir le dossier dans [`docs/`](docs/).
 
 ---
 
-## ⚠️ Ce que fait le MVP (et ce qu'il ne fait pas encore)
+## 🔒 Principes
 
-**Ce MVP est une PWA (application web installable).**
+- **Anonymat par défaut** — aucun compte, aucun nom, aucun numéro, pas de GPS (zone = département seulement).
+- **Aucun signalement n'est public** — il part en confidence vers un service d'aide, jamais vers d'autres utilisateurs. **GBÈ n'est pas un réseau social.**
+- **Audio-first** — pour les femmes qui ne lisent pas : on peut *parler* au lieu d'écrire.
+- **Sécurité d'abord** — bouton de **sortie rapide**, pas de traces visibles, consentement clair.
+- **« Ne pas nuire »** — on collecte le minimum, on n'expose personne.
 
-✅ Fonctionne **hors-ligne** : l'app s'ouvre sans connexion, tu peux composer
-   des alertes, elles sont **gardées** et **envoyées automatiquement** dès que le
-   réseau revient.
-✅ **Alertes typées** (inondation, incendie, secours, sécurité, info, « je vais bien »).
-✅ **Bouton SOS** immédiat.
-✅ **Fil communautaire** partagé via un serveur-relais quand il y a internet.
-✅ **Installable** sur l'écran d'accueil (Android/iOS), zéro store.
+---
 
-🔜 **Phase 2 (native) — le vrai relais sans internet.** Le mode « téléphone qui
-   relaie le message d'un autre téléphone **sans aucune connexion** » (comme
-   Bitchat) repose sur le **Bluetooth maillé (mesh)**. Ce n'est **pas** faisable
-   dans un simple navigateur : il faudra une **application mobile native**
-   (React Native / Flutter / Kotlin+Swift). Ce dépôt web prépare toute la couche
-   « contenu + social + synchronisation » ; la couche transport mesh viendra
-   ensuite.
+## 🧭 Ce que contient le MVP
 
-> En clair : aujourd'hui, GBÈ marche hors-ligne **pour toi** (tes publications
-> sont mises en file et synchronisées). Le relais **entre téléphones** sans
-> internet est l'étape suivante, native.
+**Côté utilisatrice** (`/`) :
+- Signalement confidentiel : type de violence, zone (facultative), récit écrit **ou vocal**.
+- Écran **« Trouver de l'aide »** : numéros d'urgence + guides « que faire » en langage simple.
+- **Sortie rapide** (bouton ✕ ou touche Échap) et écran de consentement à la 1re ouverture.
+
+**Côté agent habilité** (`/agent`, protégé par une clé) :
+- Liste des signalements reçus (anonymes).
+- **Statistiques agrégées** par type et par département — la valeur de pilotage pour l'INF.
+
+> ⚠️ Les numéros (117, ligne verte VBG) et les contenus d'orientation sont des
+> **placeholders à valider avec l'INF** avant tout usage réel. Voir
+> [`docs/PROTECTION-DONNEES.md`](docs/PROTECTION-DONNEES.md).
 
 ---
 
@@ -41,37 +43,28 @@ reste **utilisable hors-ligne**.
 
 ```bash
 cd gbe
-npm start
+npm start            # http://localhost:3100
 ```
 
-Puis ouvrir **http://localhost:3100**
-
-> Prérequis : **Node.js 18+**. **Aucune dépendance** à installer — uniquement les
-> modules natifs de Node. Léger et auto-hébergeable à bas coût.
-
-Pour tester le hors-ligne : ouvrir l'app, puis couper le réseau (ou onglet
-« Offline » des DevTools) → l'app continue de s'ouvrir et garde tes publications.
+- Espace agent : **http://localhost:3100/agent** — clé de démo : `demo-inf`
+  (en production, définir `GBE_AGENT_KEY`).
+- Prérequis : **Node.js 18+**. **Aucune dépendance** — modules natifs de Node uniquement.
 
 ---
 
-## 🏗️ Architecture
+## 🔌 API
 
-```
-TÉLÉPHONE (PWA)
-  ├─ Service worker  → coquille en cache = ouverture hors-ligne
-  ├─ localStorage    → profil, fil, file d'attente (outbox)
-  └─ app.js          → publier (local d'abord) + sync quand réseau
-        ↓ (quand internet dispo)
-  SERVEUR-RELAIS (server.js, Node natif)
-        └─ data/feed.json   → fil partagé
-```
+| Méthode | Route | Accès | Description |
+|---|---|---|---|
+| POST | `/api/report` | public | Déposer un signalement (stocké en privé, **jamais** rediffusé) |
+| POST | `/api/audio` | public | Déposer un témoignage vocal (URL non devinable) |
+| GET | `/api/reports?key=…` | **agent** | Liste + agrégats (clé `GBE_AGENT_KEY` requise) |
 
-| Couche | Technologie |
-|--------|-------------|
-| App | PWA — HTML / CSS / JS vanilla, mobile-first |
-| Hors-ligne | Service worker + localStorage + file d'attente |
-| Serveur | Node.js natif (`node:http`), **0 dépendance** |
-| Stockage | Fichier JSON (`data/feed.json`) |
+Un signalement stocké ne contient **aucune identité** :
+```json
+{ "id": "uuid", "type": "physique", "zone": "Littoral", "text": "...", "createdAt": 1730000000000 }
+```
+Types : `physique`, `sexuelle`, `psychologique`, `economique`, `mariage`, `mgf`, `autre`.
 
 ---
 
@@ -79,42 +72,27 @@ TÉLÉPHONE (PWA)
 
 ```
 gbe/
-├── server.js                 # Relais : statique + API (/api/feed, /api/post)
+├── server.js                 # API privée + statique + espace agent
 ├── public/
-│   ├── index.html            # Écran unique (composer + SOS + fil)
-│   ├── style.css             # Design aux couleurs du Bénin, mobile-first
-│   ├── app.js                # Offline-first : publier, file d'attente, sync
-│   ├── sw.js                 # Service worker (cache de la coquille)
+│   ├── index.html            # App utilisatrice (signaler + aide + sortie rapide)
+│   ├── agent.html            # Tableau de bord agent (clé requise)
+│   ├── style.css             # Design calme, couleurs du Bénin
+│   ├── app.js                # Signalement confidentiel, audio natif, sortie rapide
+│   ├── sw.js                 # Service worker (coquille hors-ligne)
 │   ├── manifest.webmanifest  # PWA installable
-│   └── icon.svg              # Icône
-├── data/                     # feed.json (généré, gitignoré)
-└── package.json
+│   └── icon.svg
+├── docs/                     # Dossier INF : note de cadrage, pitch, protection des données
+└── data/                     # reports.json + audio (générés, gitignorés)
 ```
-
----
-
-## 🔌 API
-
-| Méthode | Route | Description |
-|---------|-------|-------------|
-| GET | `/api/feed?since=<ms>` | Alertes plus récentes que `since` |
-| POST | `/api/post` | Déposer une (ou plusieurs) alerte(s) — dédoublonnage par `id` |
-
-Un élément :
-```json
-{ "id": "uuid", "type": "inondation", "text": "...", "author": "Aron", "zone": "Cotonou · Fidjrossè", "createdAt": 1730000000000 }
-```
-Types : `inondation`, `incendie`, `secours`, `securite`, `info`, `ok`.
 
 ---
 
 ## 🗺️ Roadmap
 
-- **Phase 1 — MVP PWA** ✅ *(ici)* : offline-first, alertes, SOS, fil, sync.
-- **Phase 2 — Mobile native + mesh Bluetooth** : relais téléphone-à-téléphone
-  sans internet (le cœur « type Bitchat »).
-- **Phase 3** : carte des zones à risque, groupes par quartier, alertes vérifiées
-  (pompiers / mairie / croix-rouge), chiffrement de bout en bout.
+- **Phase 0 — Cadrage** avec l'INF : valider besoin, éthique, contenus d'orientation.
+- **Phase 1 — Pilote** sur 1 à 2 communes (point focal, suivi, retours).
+- **Phase 2 — Consolidation** : langues locales (audio), stockage sécurisé, conservation.
+- **Phase 3 — Échelle** : extension départementale, interconnexion aux dispositifs nationaux.
 
 ---
 
@@ -122,6 +100,4 @@ Types : `inondation`, `incendie`, `secours`, `securite`, `info`, `ok`.
 
 MIT — © 2026 Aron Prince J. Vodounon
 
----
-
-**GBÈ — Garder la voix connectée.**
+**GBÈ — Signaler en confidence. Trouver de l'aide.**

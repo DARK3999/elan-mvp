@@ -1,10 +1,10 @@
-// GBÈ — serveur de relais (MVP).
-// Quand une connexion internet existe, ce serveur est le point de synchro :
-// les téléphones y déposent et y récupèrent alertes, messages et vocaux.
-// (Le relais hors-ligne téléphone-à-téléphone par Bluetooth = phase native.)
+// GBÈ — serveur (MVP VBG).
+// Modèle : signalement CONFIDENTIEL. Un signalement est reçu puis stocké en
+// privé (data/reports.json). Il n'est JAMAIS rediffusé aux autres utilisateurs.
+// Seul un agent habilité, muni de la clé (GBE_AGENT_KEY), peut le consulter via
+// le tableau de bord. Anonymat par défaut : aucune identité collectée.
 //
 // Zéro dépendance : uniquement les modules natifs de Node.
-// Stockage : fichier JSON (data/feed.json) + fichiers audio (data/audio/).
 
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -17,12 +17,19 @@ const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const PUBLIC_DIR = join(__dirname, 'public');
 const DATA_DIR = join(__dirname, 'data');
 const AUDIO_DIR = join(DATA_DIR, 'audio');
-const DB_FILE = join(DATA_DIR, 'feed.json');
+const REPORTS_FILE = join(DATA_DIR, 'reports.json');
 const PORT = process.env.PORT || 3100;
+// Clé agent : À DÉFINIR en production (variable d'env). Valeur de dev par défaut.
+const AGENT_KEY = process.env.GBE_AGENT_KEY || 'demo-inf';
 
-const TYPES = new Set(['inondation', 'incendie', 'secours', 'securite', 'violence', 'denonciation', 'info', 'ok']);
-const MAX_TEXT = 600;
-const MAX_FEED = 2000;
+const TYPES = new Set(['physique', 'sexuelle', 'psychologique', 'economique', 'mariage', 'mgf', 'autre']);
+const TYPE_LABEL = {
+  physique: 'Physique', sexuelle: 'Sexuelle', psychologique: 'Psychologique',
+  economique: 'Économique', mariage: 'Mariage forcé/précoce', mgf: 'Mutilation (MGF)', autre: 'Autre'
+};
+const ZONES = ['Alibori','Atacora','Atlantique','Borgou','Collines','Couffo','Donga','Littoral','Mono','Ouémé','Plateau','Zou'];
+const MAX_TEXT = 800;
+const MAX_REPORTS = 20000;
 const MAX_AUDIO = 8 * 1024 * 1024; // 8 Mo
 const AUDIO_EXT = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/x-m4a': 'm4a' };
 
@@ -37,25 +44,22 @@ const MIME = {
 async function ensureData() {
   if (!existsSync(DATA_DIR)) await mkdir(DATA_DIR, { recursive: true });
   if (!existsSync(AUDIO_DIR)) await mkdir(AUDIO_DIR, { recursive: true });
-  if (!existsSync(DB_FILE)) await writeFile(DB_FILE, '[]', 'utf-8');
+  if (!existsSync(REPORTS_FILE)) await writeFile(REPORTS_FILE, '[]', 'utf-8');
 }
-async function loadFeed() { try { return JSON.parse(await readFile(DB_FILE, 'utf-8')); } catch { return []; } }
-async function saveFeed(feed) { await writeFile(DB_FILE, JSON.stringify(feed.slice(-MAX_FEED)), 'utf-8'); }
+async function loadReports() { try { return JSON.parse(await readFile(REPORTS_FILE, 'utf-8')); } catch { return []; } }
+async function saveReports(list) { await writeFile(REPORTS_FILE, JSON.stringify(list.slice(-MAX_REPORTS)), 'utf-8'); }
 
+// On ne garde QUE le strict nécessaire. Aucune identité, aucun GPS.
 function sanitize(item) {
   if (!item || typeof item !== 'object') return null;
-  const type = TYPES.has(item.type) ? item.type : 'info';
+  const type = TYPES.has(item.type) ? item.type : 'autre';
   const text = String(item.text ?? '').slice(0, MAX_TEXT).trim();
-  const author = String(item.author ?? 'Anonyme').slice(0, 40).trim() || 'Anonyme';
-  const zone = String(item.zone ?? '').slice(0, 60).trim();
-  const commune = String(item.commune ?? '').slice(0, 60).trim();
-  // audioUrl : on n'accepte qu'un chemin local /audio/<fichier> (anti-injection)
+  const zone = ZONES.includes(item.zone) ? item.zone : '';
   let audioUrl = '';
   if (typeof item.audioUrl === 'string' && /^\/audio\/[A-Za-z0-9._-]+$/.test(item.audioUrl)) audioUrl = item.audioUrl;
-  if (!text && !audioUrl && type !== 'secours' && type !== 'ok') return null;
   const createdAt = Number.isFinite(item.createdAt) ? item.createdAt : Date.now();
-  const id = typeof item.id === 'string' && item.id.length <= 64 ? item.id : randomUUID();
-  const out = { id, type, text, author, zone, commune, createdAt };
+  const id = randomUUID(); // on régénère l'id côté serveur
+  const out = { id, type, text, zone, createdAt };
   if (audioUrl) out.audioUrl = audioUrl;
   return out;
 }
@@ -76,26 +80,29 @@ function readBody(req, limit) {
   });
 }
 
+function aggregate(list) {
+  const byType = {}, byZone = {};
+  for (const r of list) {
+    byType[r.type] = (byType[r.type] || 0) + 1;
+    const z = r.zone || '—'; byZone[z] = (byZone[z] || 0) + 1;
+  }
+  return { total: list.length, byType, byZone };
+}
+
 async function handleApi(req, res, url) {
-  if (req.method === 'GET' && url.pathname === '/api/feed') {
-    const since = Number(url.searchParams.get('since') || 0);
-    const feed = await loadFeed();
-    const items = feed.filter((it) => it.createdAt > since).sort((a, b) => b.createdAt - a.createdAt).slice(0, 500);
-    return sendJson(res, 200, { ok: true, now: Date.now(), items });
-  }
-  if (req.method === 'POST' && url.pathname === '/api/post') {
+  // Réception d'un signalement (public → privé). Pas de rediffusion.
+  if (req.method === 'POST' && url.pathname === '/api/report') {
     let payload;
-    try { payload = JSON.parse((await readBody(req, 1_000_000)).toString('utf-8')); } catch { return sendJson(res, 400, { ok: false, error: 'json invalide' }); }
-    const incoming = Array.isArray(payload) ? payload : [payload];
-    const clean = incoming.map(sanitize).filter(Boolean);
-    if (!clean.length) return sendJson(res, 422, { ok: false, error: 'aucun élément valide' });
-    const feed = await loadFeed();
-    const known = new Set(feed.map((it) => it.id));
-    const added = [];
-    for (const it of clean) if (!known.has(it.id)) { feed.push(it); known.add(it.id); added.push(it.id); }
-    if (added.length) await saveFeed(feed);
-    return sendJson(res, 200, { ok: true, added });
+    try { payload = JSON.parse((await readBody(req, 1_000_000)).toString('utf-8')); } catch { return sendJson(res, 400, { ok: false }); }
+    const clean = sanitize(payload);
+    if (!clean) return sendJson(res, 422, { ok: false });
+    const list = await loadReports();
+    list.push(clean);
+    await saveReports(list);
+    return sendJson(res, 200, { ok: true }); // on ne renvoie aucune donnée
   }
+
+  // Dépôt d'un fichier audio (témoignage). URL non devinable (UUID).
   if (req.method === 'POST' && url.pathname === '/api/audio') {
     const ct = (req.headers['content-type'] || '').split(';')[0].trim();
     const ext = AUDIO_EXT[ct];
@@ -106,17 +113,26 @@ async function handleApi(req, res, url) {
     const id = randomUUID();
     const name = id + '.' + ext;
     await writeFile(join(AUDIO_DIR, name), buf);
-    return sendJson(res, 200, { ok: true, id, url: '/audio/' + name });
+    return sendJson(res, 200, { ok: true, url: '/audio/' + name });
   }
+
+  // Lecture réservée AGENT (clé requise). Liste + statistiques agrégées.
+  if (req.method === 'GET' && url.pathname === '/api/reports') {
+    const key = url.searchParams.get('key') || '';
+    if (key !== AGENT_KEY) return sendJson(res, 401, { ok: false, error: 'clé invalide' });
+    const list = (await loadReports()).slice().sort((a, b) => b.createdAt - a.createdAt);
+    return sendJson(res, 200, { ok: true, now: Date.now(), labels: TYPE_LABEL, stats: aggregate(list), items: list.slice(0, 1000) });
+  }
+
   return sendJson(res, 404, { ok: false, error: 'route inconnue' });
 }
 
 async function serveAudio(req, res, url) {
-  const name = basename(decodeURIComponent(url.pathname)); // empêche la traversée
+  const name = basename(decodeURIComponent(url.pathname));
   if (!/^[A-Za-z0-9._-]+$/.test(name)) { res.writeHead(400); return res.end('mauvais nom'); }
   try {
     const content = await readFile(join(AUDIO_DIR, name));
-    res.writeHead(200, { 'Content-Type': MIME[extname(name)] || 'application/octet-stream', 'Cache-Control': 'public, max-age=31536000' });
+    res.writeHead(200, { 'Content-Type': MIME[extname(name)] || 'application/octet-stream', 'Cache-Control': 'private, max-age=31536000' });
     res.end(content);
   } catch { res.writeHead(404); res.end('introuvable'); }
 }
@@ -124,6 +140,7 @@ async function serveAudio(req, res, url) {
 async function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/') rel = '/index.html';
+  if (rel === '/agent') rel = '/agent.html';
   const safe = normalize(rel).replace(/^(\.\.(\/|\\|$))+/, '');
   const filePath = join(PUBLIC_DIR, safe);
   if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end('interdit'); }
@@ -147,4 +164,4 @@ const server = createServer(async (req, res) => {
     return await serveStatic(req, res, url);
   } catch { sendJson(res, 500, { ok: false, error: 'erreur serveur' }); }
 });
-server.listen(PORT, () => { console.log(`\n🟢 GBÈ relais prêt → http://localhost:${PORT}\n`); });
+server.listen(PORT, () => { console.log(`\n🟢 GBÈ prêt → http://localhost:${PORT}  (agent : /agent)\n`); });

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GBÈ — Espace agent (confidentiel)</title>
+  <style>
+    :root { --green:#075f2c; --ink:#17221c; --muted:#5a6b61; --line:#d8e2d6; --bg:#f3f6f1; --surface:#fff; --red:#c81f3a; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+    header { background:var(--green); color:#fff; padding:14px 18px; display:flex; align-items:center; gap:10px; }
+    header b { letter-spacing:.1em; }
+    header small { opacity:.85; }
+    .wrap { max-width:900px; margin:0 auto; padding:18px; }
+    .gate { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:20px; max-width:420px; margin:40px auto; box-shadow:0 1px 8px rgba(7,70,35,.08); }
+    .gate h2 { margin:0 0 .6rem; }
+    input { width:100%; font:inherit; padding:.7rem .8rem; border:1.5px solid var(--line); border-radius:10px; }
+    button { font:inherit; font-weight:700; border:none; border-radius:10px; background:var(--green); color:#fff; padding:.7rem 1rem; cursor:pointer; margin-top:.7rem; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin:14px 0; }
+    .card { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 14px; box-shadow:0 1px 8px rgba(7,70,35,.06); }
+    .card h3 { margin:0 0 .4rem; font-size:.8rem; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+    .kpi { font-size:1.9rem; font-weight:800; color:var(--green); }
+    .bars div { display:flex; justify-content:space-between; font-size:.9rem; padding:.2rem 0; border-bottom:1px dashed var(--line); }
+    table { width:100%; border-collapse:collapse; background:var(--surface); border-radius:12px; overflow:hidden; box-shadow:0 1px 8px rgba(7,70,35,.06); }
+    th, td { text-align:left; padding:.6rem .7rem; border-bottom:1px solid var(--line); font-size:.92rem; vertical-align:top; }
+    th { background:#eef3ec; font-size:.78rem; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); }
+    .tag { display:inline-block; background:#e8efe6; border-radius:999px; padding:.1rem .5rem; font-size:.78rem; font-weight:700; }
+    audio { width:220px; max-width:100%; }
+    .muted { color:var(--muted); }
+    .note { font-size:.8rem; color:var(--muted); margin-top:16px; border-top:1px solid var(--line); padding-top:10px; }
+    .err { color:var(--red); font-size:.9rem; margin-top:.5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <b>GBÈ</b> <small>Espace agent — confidentiel</small>
+  </header>
+
+  <div id="gate" class="gate">
+    <h2>Accès réservé</h2>
+    <p class="muted" style="font-size:.9rem">Cet espace affiche des signalements sensibles. Réservé aux agents habilités (INF / ONG partenaire).</p>
+    <input id="key" type="password" placeholder="Clé d'accès" autocomplete="off">
+    <button id="enter">Entrer</button>
+    <div id="err" class="err"></div>
+  </div>
+
+  <div id="app" class="wrap" hidden>
+    <div class="stats" id="stats"></div>
+    <h2 style="font-size:1rem">Signalements reçus</h2>
+    <div id="list"></div>
+    <div class="note">
+      Données affichées de façon anonyme (aucune identité n'est collectée). À manipuler selon le protocole de confidentialité défini avec l'INF.
+      Démonstration — hébergement et conservation à sécuriser avant usage réel.
+    </div>
+  </div>
+
+  <script>
+    var $ = function (s) { return document.querySelector(s); };
+    function esc(s){ var d=document.createElement('div'); d.textContent=s==null?'':String(s); return d.innerHTML; }
+    function ago(ts){ var m=Math.round((Date.now()-ts)/60000); if(m<1)return "à l'instant"; if(m<60)return "il y a "+m+" min"; var h=Math.round(m/60); if(h<24)return "il y a "+h+" h"; return "il y a "+Math.round(h/24)+" j"; }
+
+    function load(key) {
+      fetch('api/reports?key=' + encodeURIComponent(key))
+        .then(function (r) { if (r.status === 401) throw new Error('Clé invalide.'); return r.json(); })
+        .then(function (j) {
+          sessionStorage.setItem('gbe_key', key);
+          $('#gate').hidden = true; $('#app').hidden = false;
+          render(j);
+        })
+        .catch(function (e) { $('#err').textContent = e.message || 'Erreur.'; });
+    }
+
+    function render(j) {
+      var L = j.labels || {};
+      var s = j.stats || { total: 0, byType: {}, byZone: {} };
+      function bars(obj, labelize) {
+        var keys = Object.keys(obj).sort(function(a,b){return obj[b]-obj[a];});
+        if (!keys.length) return '<div class="muted">—</div>';
+        return keys.map(function(k){ return '<div><span>'+esc(labelize?(L[k]||k):k)+'</span><b>'+obj[k]+'</b></div>'; }).join('');
+      }
+      $('#stats').innerHTML =
+        '<div class="card"><h3>Total signalements</h3><div class="kpi">'+s.total+'</div></div>' +
+        '<div class="card"><h3>Par type</h3><div class="bars">'+bars(s.byType,true)+'</div></div>' +
+        '<div class="card"><h3>Par département</h3><div class="bars">'+bars(s.byZone,false)+'</div></div>';
+
+      var items = j.items || [];
+      if (!items.length) { $('#list').innerHTML = '<p class="muted">Aucun signalement pour le moment.</p>'; return; }
+      var rows = items.map(function (it) {
+        return '<tr>' +
+          '<td>'+ago(it.createdAt)+'</td>' +
+          '<td><span class="tag">'+esc(L[it.type]||it.type)+'</span></td>' +
+          '<td>'+esc(it.zone||'—')+'</td>' +
+          '<td>'+(it.text?esc(it.text):'<span class="muted">—</span>')+
+               (it.audioUrl?'<br><audio controls preload="none" src="'+esc(it.audioUrl)+'"></audio>':'')+'</td>' +
+          '</tr>';
+      }).join('');
+      $('#list').innerHTML = '<table><thead><tr><th>Reçu</th><th>Type</th><th>Zone</th><th>Récit / vocal</th></tr></thead><tbody>'+rows+'</tbody></table>';
+    }
+
+    $('#enter').addEventListener('click', function () { load($('#key').value.trim()); });
+    $('#key').addEventListener('keydown', function (e) { if (e.key === 'Enter') load($('#key').value.trim()); });
+    var saved = sessionStorage.getItem('gbe_key'); if (saved) load(saved);
+  </script>
+</body>
+</html>
