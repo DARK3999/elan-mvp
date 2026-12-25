@@ -71,42 +71,66 @@ export function updateProfile(userId, fields) {
 // ---------------------------------------------------------------------------
 // Normalisation des réponses libres vers les clés de référence
 // ---------------------------------------------------------------------------
-function normalize(input, list) {
+
+/** Retire les accents pour comparer « méthode » et « methode ». */
+function stripAccents(str) {
+  return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+/**
+ * Synonymes par clé de référence, tous domaines confondus.
+ * normalize() ne retient QUE les clés présentes dans la liste fournie :
+ * une réponse à l'étape « blocage » ne peut donc jamais renvoyer la clé
+ * d'une « situation » (plus de contamination inter-listes).
+ * Les mots-clés sont écrits sans accent (la comparaison l'est aussi).
+ */
+const SYNONYMS = {
+  // Blocages
+  temps: ['temps', 'occupe', 'pas le temps', 'deborde', 'charge'],
+  methode: ['methode', 'comment faire', 'organisation', 'structurer', 'par ou commencer'],
+  procrastination: ['procrastin', 'remets', 'repousse', 'flemme', 'demain'],
+  abandon: ['abandon', 'lache', 'arrete', 'decourage', 'tiens pas'],
+  trop_idees: ['trop d idees', "trop d'idees", 'dispers', 'eparpill', 'partout'],
+  ressources: ['ressources', 'argent', 'moyens', 'budget', 'financ'],
+  confiance: ['confiance', 'doute', 'peur', 'imposteur', 'capable'],
+  savoir_quoi: ['quoi apprendre', 'perdu', 'sais pas', 'ne sais pas', 'aucune idee'],
+  // Situations
+  etudiant: ['etudiant', 'ecole', 'universite', 'fac', 'lycee'],
+  salarie: ['salarie', 'emploi', 'travail', 'boulot', 'employe'],
+  entrepreneur: ['entrepreneur', 'entreprise', 'business', 'projet', 'startup'],
+  chercheur_emploi: ['chercheur', 'chomage', 'sans emploi', 'recherche emploi'],
+  independant: ['independant', 'freelance', 'a mon compte'],
+  reconversion: ['reconversion', 'changer de voie', 'changer de metier'],
+  // Préférences d'apprentissage
+  lecture: ['lecture', 'lire', 'livre', 'texte'],
+  video: ['video', 'youtube', 'regarder'],
+  audio: ['audio', 'podcast', 'ecouter'],
+  pratique: ['pratique', 'faire', 'exercice', 'terrain'],
+  combinaison: ['combinaison', 'melange', 'mix', 'un peu de tout'],
+  // Archétypes
+  batisseur: ['batisseur', 'construire', 'pas a pas'],
+  strategge: ['stratege', 'strategie', 'planifier', 'anticiper'],
+  visionnaire: ['visionnaire', 'vision', 'voir loin', 'sens'],
+  executant: ['executant', 'action', 'agir', 'vite'],
+};
+
+export function normalize(input, list) {
   if (!input) return null;
-  const s = input.toLowerCase();
+  const s = stripAccents(input.toLowerCase()).trim();
+  if (!s) return null;
+
+  // 1) Correspondance directe sur la clé ou le label de la liste fournie.
   for (const item of list) {
-    if (s.includes(item.key) || item.label.toLowerCase().includes(s) || s.includes(item.label.toLowerCase().replace(/[^\w\sàâéèêëîïôùûç']/g, '').trim())) {
-      return item.key;
-    }
+    const label = stripAccents(item.label.toLowerCase()).trim();
+    if (s === item.key || s.includes(item.key)) return item.key;
+    if (label && (s.includes(label) || label.includes(s))) return item.key;
   }
-  // correspondances souples par mots-clés
-  const map = {
-    temps: ['temps', 'occupé', 'pas le temps'],
-    methode: ['méthode', 'methode', 'comment faire', 'organisation'],
-    procrastination: ['procrastin', 'remets', 'repousse', 'flemme'],
-    abandon: ['abandon', 'lâche', 'arrête', 'décourage'],
-    trop_idees: ['trop d\'idées', 'trop d idees', 'dispers', 'éparpill'],
-    ressources: ['ressources', 'argent', 'moyens', 'budget'],
-    confiance: ['confiance', 'doute', 'peur', 'imposteur'],
-    savoir_quoi: ['quoi apprendre', 'par où', 'perdu', 'sais pas'],
-    etudiant: ['étudiant', 'etudiant', 'école', 'université', 'fac'],
-    salarie: ['salarié', 'salarie', 'emploi', 'travail', 'boulot'],
-    entrepreneur: ['entrepreneur', 'entreprise', 'business', 'projet'],
-    chercheur_emploi: ['chercheur', 'chômage', 'chomage', 'sans emploi'],
-    independant: ['indépendant', 'independant', 'freelance'],
-    reconversion: ['reconversion', 'changer de voie'],
-    lecture: ['lecture', 'lire', 'livre'],
-    video: ['vidéo', 'video', 'youtube'],
-    audio: ['audio', 'podcast', 'écouter'],
-    pratique: ['pratique', 'faire', 'exercice'],
-    combinaison: ['combinaison', 'mélange', 'mix'],
-    batisseur: ['bâtisseur', 'batisseur', 'construire'],
-    strategge: ['stratège', 'strategge', 'stratégie', 'planifier'],
-    visionnaire: ['visionnaire', 'vision', 'voir loin'],
-    executant: ['exécutant', 'executant', 'action', 'agir'],
-  };
-  for (const [key, words] of Object.entries(map)) {
-    if (words.some((w) => s.includes(w))) return key;
+
+  // 2) Synonymes — restreints aux clés réellement présentes dans la liste.
+  const allowed = new Set(list.map((i) => i.key));
+  for (const [key, words] of Object.entries(SYNONYMS)) {
+    if (!allowed.has(key)) continue;
+    if (words.some((w) => s.includes(stripAccents(w)))) return key;
   }
   return null;
 }
