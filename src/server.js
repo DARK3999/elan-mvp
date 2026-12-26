@@ -11,6 +11,7 @@ import {
   getHome,
   getStats,
   getBadges,
+  getRetention,
   recommend,
   startCapsule,
   buildReminder,
@@ -49,18 +50,22 @@ app.post('/api/session', (req, res) => {
 });
 
 // Envoyer un message
-app.post('/api/message', (req, res) => {
+app.post('/api/message', async (req, res) => {
   const { userId, text, state } = req.body || {};
   if (!userId || !text) return res.status(400).json({ error: 'userId et text requis' });
   getOrCreateUser(userId);
 
-  const result = handleMessage(userId, text, state || {});
-  logActivity(userId, 'CHAT', `User: ${text}`);
-
-  res.json({
-    ...result,
-    home: getHome(userId),
-  });
+  try {
+    const result = await handleMessage(userId, text, state || {});
+    logActivity(userId, 'CHAT', `User: ${text}`);
+    res.json({
+      ...result,
+      home: getHome(userId),
+    });
+  } catch (err) {
+    console.error('Erreur /api/message:', err);
+    res.status(500).json({ error: 'Erreur interne' });
+  }
 });
 
 // Écran principal
@@ -120,6 +125,12 @@ app.get('/api/admin/overview', (req, res) => {
   const tasksCreated = db.prepare('SELECT COUNT(*) c FROM tasks').get().c;
   const tasksDone = db.prepare(`SELECT COUNT(*) c FROM tasks WHERE status='DONE'`).get().c;
 
+  // Comparaison micro-actions IA vs règles (créées / terminées)
+  const aiCreated = db.prepare(`SELECT COUNT(*) c FROM tasks WHERE source='anchor_ai'`).get().c;
+  const aiDone = db.prepare(`SELECT COUNT(*) c FROM tasks WHERE source='anchor_ai' AND status='DONE'`).get().c;
+  const rulesCreated = db.prepare(`SELECT COUNT(*) c FROM tasks WHERE source='anchor'`).get().c;
+  const rulesDone = db.prepare(`SELECT COUNT(*) c FROM tasks WHERE source='anchor' AND status='DONE'`).get().c;
+
   res.json({
     kpi: {
       activation: totalUsers ? Math.round((onboarded / totalUsers) * 100) : 0,
@@ -129,6 +140,11 @@ app.get('/api/admin/overview', (req, res) => {
       onboarded,
       tasksCreated,
       tasksDone,
+    },
+    retention: getRetention(),
+    anchorComparison: {
+      ai: { created: aiCreated, done: aiDone, rate: aiCreated ? Math.round((aiDone / aiCreated) * 100) : null },
+      rules: { created: rulesCreated, done: rulesDone, rate: rulesCreated ? Math.round((rulesDone / rulesCreated) * 100) : null },
     },
     users,
     profiles,

@@ -9,6 +9,7 @@ import {
   BADGES,
   WEEKLY_REVIEW_QUESTIONS,
 } from './reference.js';
+import { isLLMEnabled, generateMicroAction } from './llm.js';
 
 // ---------------------------------------------------------------------------
 // Utilitaires
@@ -71,42 +72,66 @@ export function updateProfile(userId, fields) {
 // ---------------------------------------------------------------------------
 // Normalisation des réponses libres vers les clés de référence
 // ---------------------------------------------------------------------------
-function normalize(input, list) {
+
+/** Retire les accents pour comparer « méthode » et « methode ». */
+function stripAccents(str) {
+  return str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+/**
+ * Synonymes par clé de référence, tous domaines confondus.
+ * normalize() ne retient QUE les clés présentes dans la liste fournie :
+ * une réponse à l'étape « blocage » ne peut donc jamais renvoyer la clé
+ * d'une « situation » (plus de contamination inter-listes).
+ * Les mots-clés sont écrits sans accent (la comparaison l'est aussi).
+ */
+const SYNONYMS = {
+  // Blocages
+  temps: ['temps', 'occupe', 'pas le temps', 'deborde', 'charge'],
+  methode: ['methode', 'comment faire', 'organisation', 'structurer', 'par ou commencer'],
+  procrastination: ['procrastin', 'remets', 'repousse', 'flemme', 'demain'],
+  abandon: ['abandon', 'lache', 'arrete', 'decourage', 'tiens pas'],
+  trop_idees: ['trop d idees', "trop d'idees", 'dispers', 'eparpill', 'partout'],
+  ressources: ['ressources', 'argent', 'moyens', 'budget', 'financ'],
+  confiance: ['confiance', 'doute', 'peur', 'imposteur', 'capable'],
+  savoir_quoi: ['quoi apprendre', 'perdu', 'sais pas', 'ne sais pas', 'aucune idee'],
+  // Situations
+  etudiant: ['etudiant', 'ecole', 'universite', 'fac', 'lycee'],
+  salarie: ['salarie', 'emploi', 'travail', 'boulot', 'employe'],
+  entrepreneur: ['entrepreneur', 'entreprise', 'business', 'projet', 'startup'],
+  chercheur_emploi: ['chercheur', 'chomage', 'sans emploi', 'recherche emploi'],
+  independant: ['independant', 'freelance', 'a mon compte'],
+  reconversion: ['reconversion', 'changer de voie', 'changer de metier'],
+  // Préférences d'apprentissage
+  lecture: ['lecture', 'lire', 'livre', 'texte'],
+  video: ['video', 'youtube', 'regarder'],
+  audio: ['audio', 'podcast', 'ecouter'],
+  pratique: ['pratique', 'faire', 'exercice', 'terrain'],
+  combinaison: ['combinaison', 'melange', 'mix', 'un peu de tout'],
+  // Archétypes
+  batisseur: ['batisseur', 'construire', 'pas a pas'],
+  strategge: ['stratege', 'strategie', 'planifier', 'anticiper'],
+  visionnaire: ['visionnaire', 'vision', 'voir loin', 'sens'],
+  executant: ['executant', 'action', 'agir', 'vite'],
+};
+
+export function normalize(input, list) {
   if (!input) return null;
-  const s = input.toLowerCase();
+  const s = stripAccents(input.toLowerCase()).trim();
+  if (!s) return null;
+
+  // 1) Correspondance directe sur la clé ou le label de la liste fournie.
   for (const item of list) {
-    if (s.includes(item.key) || item.label.toLowerCase().includes(s) || s.includes(item.label.toLowerCase().replace(/[^\w\sàâéèêëîïôùûç']/g, '').trim())) {
-      return item.key;
-    }
+    const label = stripAccents(item.label.toLowerCase()).trim();
+    if (s === item.key || s.includes(item.key)) return item.key;
+    if (label && (s.includes(label) || label.includes(s))) return item.key;
   }
-  // correspondances souples par mots-clés
-  const map = {
-    temps: ['temps', 'occupé', 'pas le temps'],
-    methode: ['méthode', 'methode', 'comment faire', 'organisation'],
-    procrastination: ['procrastin', 'remets', 'repousse', 'flemme'],
-    abandon: ['abandon', 'lâche', 'arrête', 'décourage'],
-    trop_idees: ['trop d\'idées', 'trop d idees', 'dispers', 'éparpill'],
-    ressources: ['ressources', 'argent', 'moyens', 'budget'],
-    confiance: ['confiance', 'doute', 'peur', 'imposteur'],
-    savoir_quoi: ['quoi apprendre', 'par où', 'perdu', 'sais pas'],
-    etudiant: ['étudiant', 'etudiant', 'école', 'université', 'fac'],
-    salarie: ['salarié', 'salarie', 'emploi', 'travail', 'boulot'],
-    entrepreneur: ['entrepreneur', 'entreprise', 'business', 'projet'],
-    chercheur_emploi: ['chercheur', 'chômage', 'chomage', 'sans emploi'],
-    independant: ['indépendant', 'independant', 'freelance'],
-    reconversion: ['reconversion', 'changer de voie'],
-    lecture: ['lecture', 'lire', 'livre'],
-    video: ['vidéo', 'video', 'youtube'],
-    audio: ['audio', 'podcast', 'écouter'],
-    pratique: ['pratique', 'faire', 'exercice'],
-    combinaison: ['combinaison', 'mélange', 'mix'],
-    batisseur: ['bâtisseur', 'batisseur', 'construire'],
-    strategge: ['stratège', 'strategge', 'stratégie', 'planifier'],
-    visionnaire: ['visionnaire', 'vision', 'voir loin'],
-    executant: ['exécutant', 'executant', 'action', 'agir'],
-  };
-  for (const [key, words] of Object.entries(map)) {
-    if (words.some((w) => s.includes(w))) return key;
+
+  // 2) Synonymes — restreints aux clés réellement présentes dans la liste.
+  const allowed = new Set(list.map((i) => i.key));
+  for (const [key, words] of Object.entries(SYNONYMS)) {
+    if (!allowed.has(key)) continue;
+    if (words.some((w) => s.includes(stripAccents(w)))) return key;
   }
   return null;
 }
@@ -306,8 +331,11 @@ export function startCapsule(userId) {
 
 /**
  * Rituel d'ancrage (§15) : transforme une réponse en micro-action.
+ * Si le LLM est branché (ANTHROPIC_API_KEY présente), il raffine la réponse
+ * en une micro-action plus concrète ; sinon la réponse est utilisée telle quelle.
+ * Toute défaillance du LLM retombe silencieusement sur le comportement à règles.
  */
-export function anchor(userId, answer) {
+export async function anchor(userId, answer) {
   const profile = getProfile(userId);
   const vague = isVague(answer);
 
@@ -325,13 +353,32 @@ export function anchor(userId, answer) {
     };
   }
 
+  // Raffinage LLM optionnel de la micro-action.
+  let title = answer.trim();
+  let aiUsed = false;
+  if (isLLMEnabled()) {
+    const resource = profile.current_resource
+      ? db.prepare('SELECT * FROM resources WHERE id = ?').get(profile.current_resource)
+      : null;
+    const refined = await generateMicroAction({ profile, resource, userText: answer });
+    if (refined) {
+      title = refined;
+      aiUsed = true;
+    }
+  }
+
   const task = createTask(userId, {
-    title: answer,
+    title,
     description: `Micro-action issue de la capsule « ${profile.current_resource || ''} »`,
-    source: 'anchor',
+    source: aiUsed ? 'anchor_ai' : 'anchor',
   });
 
-  logActivity(userId, 'TASK_CREATED', `Micro-action créée : ${task.title}`, { task_id: task.task_id });
+  logActivity(
+    userId,
+    'TASK_CREATED',
+    `Micro-action créée (${aiUsed ? 'IA' : 'règles'}) : ${task.title}`,
+    { task_id: task.task_id, ai: aiUsed }
+  );
 
   return {
     messages: [
@@ -343,6 +390,7 @@ export function anchor(userId, answer) {
     quickReplies: ['Accepter', 'Modifier', 'Reporter', 'Abandonner'],
     task,
     created: true,
+    aiUsed,
   };
 }
 
@@ -543,6 +591,73 @@ export function getBadges(userId) {
 }
 
 // ---------------------------------------------------------------------------
+// RÉTENTION (§33) — le KPI qui décide de la vie du produit
+// ---------------------------------------------------------------------------
+/**
+ * Calcule la rétention de retour (return retention), honnêtement :
+ *  - un jour "actif" = une date distincte dans la table activities ;
+ *  - un utilisateur n'est "éligible" à DN que si son compte a au moins N jours
+ *    (sinon il n'a pas encore eu l'occasion de revenir — on ne le compte pas) ;
+ *  - D1  : éligible (âge ≥ 1 j) ET actif un jour ≥ inscription + 1 ;
+ *  - D7  : éligible (âge ≥ 7 j) ET actif un jour ≥ inscription + 7 ;
+ *  - habitude : nombre d'utilisateurs ayant fait ≥ 2 et ≥ 3 micro-actions
+ *    (le vrai signal que la boucle « prend »).
+ * Les taux sont null quand aucun utilisateur n'est encore éligible, pour ne
+ * jamais afficher un faux 0 %.
+ */
+export function getRetention() {
+  const users = db.prepare('SELECT user_id, name, created_at FROM users').all();
+  const t = today();
+
+  let d1Eligible = 0, d1Retained = 0;
+  let d7Eligible = 0, d7Retained = 0;
+  let habit2 = 0, habit3 = 0;
+  const perUser = [];
+
+  for (const u of users) {
+    const signup = (u.created_at || '').slice(0, 10) || t;
+    const ageDays = Math.max(0, daysBetween(signup, t));
+
+    const dayRows = db
+      .prepare('SELECT DISTINCT substr(timestamp, 1, 10) d FROM activities WHERE user_id = ?')
+      .all(u.user_id);
+    const activeDays = dayRows.map((r) => r.d).filter(Boolean);
+    const returnedD1 = activeDays.some((d) => daysBetween(signup, d) >= 1);
+    const returnedD7 = activeDays.some((d) => daysBetween(signup, d) >= 7);
+
+    const tasksDone = db
+      .prepare(`SELECT COUNT(*) c FROM tasks WHERE user_id = ? AND status = 'DONE'`)
+      .get(u.user_id).c;
+    if (tasksDone >= 2) habit2 += 1;
+    if (tasksDone >= 3) habit3 += 1;
+
+    if (ageDays >= 1) { d1Eligible += 1; if (returnedD1) d1Retained += 1; }
+    if (ageDays >= 7) { d7Eligible += 1; if (returnedD7) d7Retained += 1; }
+
+    perUser.push({
+      userId: u.user_id,
+      name: u.name || '—',
+      signup,
+      ageDays,
+      activeDays: activeDays.length,
+      returned: returnedD1,
+      tasksDone,
+    });
+  }
+
+  const pct = (n, d) => (d ? Math.round((n / d) * 100) : null);
+  perUser.sort((a, b) => b.ageDays - a.ageDays);
+
+  return {
+    totalUsers: users.length,
+    d1: { eligible: d1Eligible, retained: d1Retained, rate: pct(d1Retained, d1Eligible) },
+    d7: { eligible: d7Eligible, retained: d7Retained, rate: pct(d7Retained, d7Eligible) },
+    habit: { twoPlus: habit2, threePlus: habit3 },
+    perUser,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // ÉCRAN PRINCIPAL (§40)
 // ---------------------------------------------------------------------------
 export function getHome(userId) {
@@ -566,7 +681,7 @@ export function getHome(userId) {
 // ---------------------------------------------------------------------------
 // ROUTEUR DE MESSAGE PRINCIPAL
 // ---------------------------------------------------------------------------
-export function handleMessage(userId, text, state = {}) {
+export async function handleMessage(userId, text, state = {}) {
   const profile = getProfile(userId);
   const s = (text || '').trim().toLowerCase();
 
@@ -611,7 +726,7 @@ export function handleMessage(userId, text, state = {}) {
 
   // Mode ancrage
   if (state.mode === 'anchor') {
-    return anchor(userId, text);
+    return await anchor(userId, text);
   }
 
   // Réponse à une tâche active
@@ -645,5 +760,5 @@ export function handleMessage(userId, text, state = {}) {
   }
 
   // Réponse libre → ancrage par défaut
-  return anchor(userId, text);
+  return await anchor(userId, text);
 }

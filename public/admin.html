@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ÉLAN — Tableau de suivi</title>
+  <style>
+    :root {
+      --bg: #1a1410; --card: #251d16; --line: #3a2e23;
+      --text: #f4ece2; --muted: #b7a690; --accent: #ff9f45; --good: #5fd08a; --bad: #e8795b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: 16px; line-height: 1.5;
+    }
+    h1 { font-size: 1.4rem; margin: 0 0 4px; }
+    h2 { font-size: 1.05rem; margin: 28px 0 12px; color: var(--accent); }
+    .sub { color: var(--muted); font-size: .85rem; margin: 0 0 8px; }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+    .big { font-size: 2rem; font-weight: 700; }
+    .label { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+    .hint { color: var(--muted); font-size: .78rem; margin-top: 6px; }
+    table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-weight: 600; font-size: .72rem; text-transform: uppercase; }
+    .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .72rem; }
+    .pill.yes { background: rgba(95,208,138,.15); color: var(--good); }
+    .pill.no { background: rgba(232,121,91,.15); color: var(--bad); }
+    .row { overflow-x: auto; }
+    button { background: var(--accent); color: #1a1410; border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+    .muted { color: var(--muted); }
+    .foot { margin-top: 28px; color: var(--muted); font-size: .78rem; }
+  </style>
+</head>
+<body>
+  <h1>🔥 ÉLAN — Tableau de suivi</h1>
+  <p class="sub">Le seul chiffre qui compte : est-ce qu'ils reviennent ? <button id="refresh">Rafraîchir</button></p>
+  <div id="app"><p class="muted">Chargement…</p></div>
+
+  <script>
+    const $ = (sel) => document.querySelector(sel);
+    const pct = (v) => (v === null || v === undefined) ? '—' : v + '%';
+
+    function kpiCard(label, value, hint) {
+      return `<div class="card"><div class="label">${label}</div><div class="big">${value}</div>${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
+    }
+
+    function render(d) {
+      const r = d.retention || {};
+      const d1 = r.d1 || {}, d7 = r.d7 || {}, habit = r.habit || {};
+      const a = (d.anchorComparison || {});
+      const ai = a.ai || {}, rules = a.rules || {};
+
+      const retentionHint1 = d1.eligible ? `${d1.retained}/${d1.eligible} éligibles revenus` : 'aucun utilisateur éligible (compte < 1 j)';
+      const retentionHint7 = d7.eligible ? `${d7.retained}/${d7.eligible} éligibles revenus` : 'aucun utilisateur éligible (compte < 7 j)';
+
+      const perUser = (r.perUser || []).map((u) => `
+        <tr>
+          <td>${u.name}</td>
+          <td>${u.signup}</td>
+          <td>${u.ageDays} j</td>
+          <td>${u.activeDays}</td>
+          <td><span class="pill ${u.returned ? 'yes' : 'no'}">${u.returned ? 'oui' : 'non'}</span></td>
+          <td>${u.tasksDone}</td>
+        </tr>`).join('') || `<tr><td colspan="6" class="muted">Aucun utilisateur pour l'instant.</td></tr>`;
+
+      $('#app').innerHTML = `
+        <h2>Rétention de retour</h2>
+        <div class="grid">
+          ${kpiCard('Rétention J1', pct(d1.rate), retentionHint1)}
+          ${kpiCard('Rétention J7', pct(d7.rate), retentionHint7)}
+          ${kpiCard('Habitude (2+ actions)', habit.twoPlus ?? 0, '3+ actions : ' + (habit.threePlus ?? 0))}
+          ${kpiCard('Utilisateurs', r.totalUsers ?? 0, 'au total')}
+        </div>
+
+        <h2>Activation & action</h2>
+        <div class="grid">
+          ${kpiCard('Activation', pct(d.kpi.activation), 'onboarding terminé')}
+          ${kpiCard('Première action', pct(d.kpi.premiereAction), '% ayant une 1ʳᵉ micro-action')}
+          ${kpiCard('Taux d\\'action', pct(d.kpi.tauxAction), d.kpi.tasksDone + '/' + d.kpi.tasksCreated + ' terminées')}
+          ${kpiCard('Ressources', d.resources ?? 0, 'au catalogue')}
+        </div>
+
+        <h2>Micro-action : IA vs règles</h2>
+        <p class="sub">Les actions formulées par l'IA sont-elles plus souvent menées à terme ?</p>
+        <div class="grid">
+          ${kpiCard('IA — complétion', pct(ai.rate), (ai.done ?? 0) + '/' + (ai.created ?? 0) + ' terminées')}
+          ${kpiCard('Règles — complétion', pct(rules.rate), (rules.done ?? 0) + '/' + (rules.created ?? 0) + ' terminées')}
+        </div>
+
+        <h2>Par utilisateur</h2>
+        <div class="card row">
+          <table>
+            <thead><tr><th>Nom</th><th>Inscrit</th><th>Âge</th><th>Jours actifs</th><th>Revenu ?</th><th>Actions faites</th></tr></thead>
+            <tbody>${perUser}</tbody>
+          </table>
+        </div>
+
+        <p class="foot">
+          « Revenu ? » = actif au moins un jour après l'inscription. J7 ne compte que les comptes de 7 jours ou plus.
+          Vise 10 vrais utilisateurs, puis regarde la colonne « Revenu ? » et l'habitude (2+ / 3+ actions) : c'est là que se joue ÉLAN.
+        </p>`;
+    }
+
+    async function load() {
+      try {
+        const res = await fetch('/api/admin/overview');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        render(await res.json());
+      } catch (e) {
+        $('#app').innerHTML = `<p class="muted">Impossible de charger les données (${e.message}).</p>`;
+      }
+    }
+
+    $('#refresh').addEventListener('click', load);
+    load();
+  </script>
+</body>
+</html>

@@ -1,27 +1,32 @@
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { mkdirSync } from 'fs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const DB_PATH = join(__dirname, '..', 'data', 'elan.db');
+/**
+ * Chemin de la base. Surchargeable via ELAN_DB_PATH (utile pour les tests,
+ * p. ex. ELAN_DB_PATH=':memory:').
+ */
+const DB_PATH = process.env.ELAN_DB_PATH || join(__dirname, '..', 'data', 'elan.db');
+
+/**
+ * node:sqlite n'ouvre pas une base dans un dossier inexistant : sur un clone
+ * frais le dossier data/ n'existe pas (il est gitignore). On le crée au besoin
+ * pour que `npm run seed` / `npm start` fonctionnent sans étape manuelle.
+ */
+if (DB_PATH !== ':memory:') {
+  mkdirSync(dirname(DB_PATH), { recursive: true });
+}
 
 /**
  * Base SQLite via le module natif node:sqlite (Node 22+).
- * Aucune dépendance native à compiler.
+ * Aucune dépendance native à compiler. L'API prepare/get/all/run/exec
+ * est fournie directement par node:sqlite.
  */
 export const db = new DatabaseSync(DB_PATH);
-
-/**
- * Petit adaptateur pour offrir une API proche de better-sqlite3 :
- *   db.prepare(sql).get(...) / .all(...) / .run(...)
- * node:sqlite fournit déjà prepare/get/all/run, on ajoute juste
- * une méthode exec() compatible.
- */
-if (typeof db.exec !== 'function') {
-  db.exec = (sql) => db.exec(sql);
-}
 
 /**
  * Schéma ÉLAN — 6 tables (cf. §25 du cahier des charges)

@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "seed": "node src/seed.js"
+    "seed": "node src/seed.js",
+    "test": "node --test --no-warnings"
   },
   "keywords": [
     "elan",
@@ -18,7 +19,7 @@
   "author": "Aron Prince J. Vodounon",
   "license": "MIT",
   "dependencies": {
-    "better-sqlite3": "^11.3.0",
+    "@anthropic-ai/sdk": "^1.25.0",
     "express": "^4.21.0"
   }
 }

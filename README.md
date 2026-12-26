@@ -74,7 +74,7 @@ SQLite (node:sqlite)
 | Interface | HTML / CSS / JS vanilla (mobile-first) |
 | Serveur | Node.js + Express |
 | Base | SQLite via `node:sqlite` (natif) |
-| IA | Moteur à règles (LLM branchable via `src/prompt.js`) |
+| IA | Moteur à règles + LLM Claude sur l'ancrage (`src/llm.js`, optionnel) |
 
 ---
 
@@ -151,22 +151,63 @@ elan-mvp/
 
 ---
 
-## 🧠 Brancher un LLM (optionnel)
+## 🧠 LLM branché sur l'ancrage (optionnel)
 
-Le moteur fonctionne **sans clé API** grâce à un système de règles. Pour brancher un LLM :
+Le moteur fonctionne **sans clé API** grâce au système de règles. Le LLM
+(Claude) est branché sur **une seule étape** — le rituel d'ancrage, qui
+transforme la réponse de l'utilisateur en micro-action concrète — là où il
+apporte le plus de valeur (`src/llm.js`).
 
-1. Le prompt système est prêt dans `src/prompt.js` (`ELAN_SYSTEM_PROMPT`).
-2. La fonction `buildContext()` assemble profil + historique + tâche + ressource.
-3. Il suffit d'appeler votre API (OpenAI, Anthropic, etc.) avec ce contexte.
+**Activation :** il suffit de définir la variable d'environnement.
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...   # active le raffinage LLM de l'ancrage
+npm start
+```
+
+- **Sans clé** → `isLLMEnabled()` est faux, le moteur à règles prend le relais.
+- **Avec clé** → l'ancrage appelle Claude ; **toute erreur** (réseau, quota,
+  refus, sortie vide) retombe silencieusement sur les règles. Aucune erreur
+  visible côté utilisateur.
+- Les micro-actions générées par le LLM sont taguées `source = 'anchor_ai'`
+  (vs `'anchor'` pour les règles), pour **comparer les taux de complétion**
+  des deux approches dans le tableau admin.
+
+**Modèle :** configurable via `ELAN_LLM_MODEL` (défaut `claude-opus-5-6`).
+
+```bash
+# Pour ce cas d'usage (transformation courte, fort volume), un modèle plus
+# économique est recommandé en production :
+export ELAN_LLM_MODEL=claude-haiku-5-5
+```
+
+> ⚠️ Le prompt système (`ELAN_SYSTEM_PROMPT`) et le contexte (`buildContext()`)
+> sont dans `src/prompt.js`. L'appel réel passe par le SDK officiel
+> `@anthropic-ai/sdk`, chargé paresseusement (aucun impact si la clé est absente).
+> Authentification : voir `ant auth login` ou `ANTHROPIC_API_KEY`
+> (https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
 
 ---
 
-## 📊 KPI suivis (§33)
+## 📊 Tableau de suivi & KPI (§33)
 
-- **Activation** — % d'utilisateurs terminant l'onboarding
-- **Première action** — % réalisant leur première micro-action
-- **Taux d'action** — micro-actions terminées / créées
-- **Rétention** — retour après 7 jours
+Ouvre **http://localhost:3000/admin.html** — le tableau de bord lit
+`/api/admin/overview` et affiche, en priorité, **le seul chiffre qui décide de
+la vie du produit : la rétention de retour.**
+
+- **Rétention J1 / J7** — % des utilisateurs *éligibles* (compte ≥ 1 j / ≥ 7 j)
+  revenus au moins un jour après l'inscription. Taux affiché `—` tant qu'aucun
+  utilisateur n'est éligible (jamais de faux 0 %).
+- **Habitude** — nombre d'utilisateurs ayant fait **2+** puis **3+** micro-actions
+  (le vrai signal que la boucle « prend »).
+- **IA vs règles** — taux de complétion des micro-actions formulées par le LLM
+  (`anchor_ai`) comparé à celles formulées par les règles (`anchor`).
+- **Activation** — % terminant l'onboarding · **Première action** · **Taux d'action**.
+- **Par utilisateur** — inscription, âge du compte, jours actifs, « revenu ? »,
+  actions faites.
+
+> 🎯 La bonne façon de s'en servir : mets **10 vrais utilisateurs** dessus,
+> puis regarde la colonne « revenu ? » et l'habitude. Pas les features.
 
 ---
 
