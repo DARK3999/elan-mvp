@@ -8,7 +8,7 @@ process.env.ELAN_DB_PATH = ':memory:';
 // Pas de clé API en test : le LLM est désactivé, on vérifie donc le repli règles.
 delete process.env.ANTHROPIC_API_KEY;
 
-const { initSchema } = await import('../src/db.js');
+const { initSchema, db } = await import('../src/db.js');
 const { seed } = await import('../src/seed.js');
 const engine = await import('../src/engine.js');
 const { isLLMEnabled } = await import('../src/llm.js');
@@ -77,4 +77,22 @@ test('anchor() refuse une réponse vague', async () => {
   engine.getOrCreateUser(userId, 'Vague');
   const r = await engine.anchor(userId, 'je vais essayer');
   assert.equal(r.created, false);
+});
+
+test('getRetention() : un utilisateur revenu à J+8 compte en D7', () => {
+  const userId = 'ret_' + Date.now();
+  // Compte créé le 2026-01-01, activité le 2026-01-09 (J+8).
+  db.prepare('INSERT INTO users (user_id, name, created_at) VALUES (?, ?, ?)')
+    .run(userId, 'Revenant', '2026-01-01 10:00:00');
+  db.prepare('INSERT INTO profiles (user_id) VALUES (?)').run(userId);
+  db.prepare('INSERT INTO activities (activity_id, user_id, type, message, timestamp) VALUES (?, ?, ?, ?, ?)')
+    .run('act_ret_' + userId, userId, 'CHAT', 'retour', '2026-01-09T10:00:00.000Z');
+
+  const r = engine.getRetention();
+  const row = r.perUser.find((u) => u.userId === userId);
+  assert.ok(row, 'la ligne utilisateur doit exister');
+  assert.equal(row.returned, true);
+  assert.ok(row.ageDays >= 7);
+  assert.ok(r.d7.retained >= 1, 'au moins un utilisateur retenu en D7');
+  assert.ok(r.d1.eligible >= 1);
 });

@@ -189,12 +189,25 @@ export ELAN_LLM_MODEL=claude-haiku-5-5
 
 ---
 
-## 📊 KPI suivis (§33)
+## 📊 Tableau de suivi & KPI (§33)
 
-- **Activation** — % d'utilisateurs terminant l'onboarding
-- **Première action** — % réalisant leur première micro-action
-- **Taux d'action** — micro-actions terminées / créées
-- **Rétention** — retour après 7 jours
+Ouvre **http://localhost:3000/admin.html** — le tableau de bord lit
+`/api/admin/overview` et affiche, en priorité, **le seul chiffre qui décide de
+la vie du produit : la rétention de retour.**
+
+- **Rétention J1 / J7** — % des utilisateurs *éligibles* (compte ≥ 1 j / ≥ 7 j)
+  revenus au moins un jour après l'inscription. Taux affiché `—` tant qu'aucun
+  utilisateur n'est éligible (jamais de faux 0 %).
+- **Habitude** — nombre d'utilisateurs ayant fait **2+** puis **3+** micro-actions
+  (le vrai signal que la boucle « prend »).
+- **IA vs règles** — taux de complétion des micro-actions formulées par le LLM
+  (`anchor_ai`) comparé à celles formulées par les règles (`anchor`).
+- **Activation** — % terminant l'onboarding · **Première action** · **Taux d'action**.
+- **Par utilisateur** — inscription, âge du compte, jours actifs, « revenu ? »,
+  actions faites.
+
+> 🎯 La bonne façon de s'en servir : mets **10 vrais utilisateurs** dessus,
+> puis regarde la colonne « revenu ? » et l'habitude. Pas les features.
 
 ---
 

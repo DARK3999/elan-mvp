@@ -591,6 +591,73 @@ export function getBadges(userId) {
 }
 
 // ---------------------------------------------------------------------------
+// RÉTENTION (§33) — le KPI qui décide de la vie du produit
+// ---------------------------------------------------------------------------
+/**
+ * Calcule la rétention de retour (return retention), honnêtement :
+ *  - un jour "actif" = une date distincte dans la table activities ;
+ *  - un utilisateur n'est "éligible" à DN que si son compte a au moins N jours
+ *    (sinon il n'a pas encore eu l'occasion de revenir — on ne le compte pas) ;
+ *  - D1  : éligible (âge ≥ 1 j) ET actif un jour ≥ inscription + 1 ;
+ *  - D7  : éligible (âge ≥ 7 j) ET actif un jour ≥ inscription + 7 ;
+ *  - habitude : nombre d'utilisateurs ayant fait ≥ 2 et ≥ 3 micro-actions
+ *    (le vrai signal que la boucle « prend »).
+ * Les taux sont null quand aucun utilisateur n'est encore éligible, pour ne
+ * jamais afficher un faux 0 %.
+ */
+export function getRetention() {
+  const users = db.prepare('SELECT user_id, name, created_at FROM users').all();
+  const t = today();
+
+  let d1Eligible = 0, d1Retained = 0;
+  let d7Eligible = 0, d7Retained = 0;
+  let habit2 = 0, habit3 = 0;
+  const perUser = [];
+
+  for (const u of users) {
+    const signup = (u.created_at || '').slice(0, 10) || t;
+    const ageDays = Math.max(0, daysBetween(signup, t));
+
+    const dayRows = db
+      .prepare('SELECT DISTINCT substr(timestamp, 1, 10) d FROM activities WHERE user_id = ?')
+      .all(u.user_id);
+    const activeDays = dayRows.map((r) => r.d).filter(Boolean);
+    const returnedD1 = activeDays.some((d) => daysBetween(signup, d) >= 1);
+    const returnedD7 = activeDays.some((d) => daysBetween(signup, d) >= 7);
+
+    const tasksDone = db
+      .prepare(`SELECT COUNT(*) c FROM tasks WHERE user_id = ? AND status = 'DONE'`)
+      .get(u.user_id).c;
+    if (tasksDone >= 2) habit2 += 1;
+    if (tasksDone >= 3) habit3 += 1;
+
+    if (ageDays >= 1) { d1Eligible += 1; if (returnedD1) d1Retained += 1; }
+    if (ageDays >= 7) { d7Eligible += 1; if (returnedD7) d7Retained += 1; }
+
+    perUser.push({
+      userId: u.user_id,
+      name: u.name || '—',
+      signup,
+      ageDays,
+      activeDays: activeDays.length,
+      returned: returnedD1,
+      tasksDone,
+    });
+  }
+
+  const pct = (n, d) => (d ? Math.round((n / d) * 100) : null);
+  perUser.sort((a, b) => b.ageDays - a.ageDays);
+
+  return {
+    totalUsers: users.length,
+    d1: { eligible: d1Eligible, retained: d1Retained, rate: pct(d1Retained, d1Eligible) },
+    d7: { eligible: d7Eligible, retained: d7Retained, rate: pct(d7Retained, d7Eligible) },
+    habit: { twoPlus: habit2, threePlus: habit3 },
+    perUser,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // ÉCRAN PRINCIPAL (§40)
 // ---------------------------------------------------------------------------
 export function getHome(userId) {
