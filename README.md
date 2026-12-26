@@ -74,7 +74,7 @@ SQLite (node:sqlite)
 | Interface | HTML / CSS / JS vanilla (mobile-first) |
 | Serveur | Node.js + Express |
 | Base | SQLite via `node:sqlite` (natif) |
-| IA | Moteur à règles (LLM branchable via `src/prompt.js`) |
+| IA | Moteur à règles + LLM Claude sur l'ancrage (`src/llm.js`, optionnel) |
 
 ---
 
@@ -151,13 +151,41 @@ elan-mvp/
 
 ---
 
-## 🧠 Brancher un LLM (optionnel)
+## 🧠 LLM branché sur l'ancrage (optionnel)
 
-Le moteur fonctionne **sans clé API** grâce à un système de règles. Pour brancher un LLM :
+Le moteur fonctionne **sans clé API** grâce au système de règles. Le LLM
+(Claude) est branché sur **une seule étape** — le rituel d'ancrage, qui
+transforme la réponse de l'utilisateur en micro-action concrète — là où il
+apporte le plus de valeur (`src/llm.js`).
 
-1. Le prompt système est prêt dans `src/prompt.js` (`ELAN_SYSTEM_PROMPT`).
-2. La fonction `buildContext()` assemble profil + historique + tâche + ressource.
-3. Il suffit d'appeler votre API (OpenAI, Anthropic, etc.) avec ce contexte.
+**Activation :** il suffit de définir la variable d'environnement.
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...   # active le raffinage LLM de l'ancrage
+npm start
+```
+
+- **Sans clé** → `isLLMEnabled()` est faux, le moteur à règles prend le relais.
+- **Avec clé** → l'ancrage appelle Claude ; **toute erreur** (réseau, quota,
+  refus, sortie vide) retombe silencieusement sur les règles. Aucune erreur
+  visible côté utilisateur.
+- Les micro-actions générées par le LLM sont taguées `source = 'anchor_ai'`
+  (vs `'anchor'` pour les règles), pour **comparer les taux de complétion**
+  des deux approches dans le tableau admin.
+
+**Modèle :** configurable via `ELAN_LLM_MODEL` (défaut `claude-opus-5-6`).
+
+```bash
+# Pour ce cas d'usage (transformation courte, fort volume), un modèle plus
+# économique est recommandé en production :
+export ELAN_LLM_MODEL=claude-haiku-5-5
+```
+
+> ⚠️ Le prompt système (`ELAN_SYSTEM_PROMPT`) et le contexte (`buildContext()`)
+> sont dans `src/prompt.js`. L'appel réel passe par le SDK officiel
+> `@anthropic-ai/sdk`, chargé paresseusement (aucun impact si la clé est absente).
+> Authentification : voir `ant auth login` ou `ANTHROPIC_API_KEY`
+> (https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
 
 ---
 

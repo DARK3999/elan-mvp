@@ -49,18 +49,22 @@ app.post('/api/session', (req, res) => {
 });
 
 // Envoyer un message
-app.post('/api/message', (req, res) => {
+app.post('/api/message', async (req, res) => {
   const { userId, text, state } = req.body || {};
   if (!userId || !text) return res.status(400).json({ error: 'userId et text requis' });
   getOrCreateUser(userId);
 
-  const result = handleMessage(userId, text, state || {});
-  logActivity(userId, 'CHAT', `User: ${text}`);
-
-  res.json({
-    ...result,
-    home: getHome(userId),
-  });
+  try {
+    const result = await handleMessage(userId, text, state || {});
+    logActivity(userId, 'CHAT', `User: ${text}`);
+    res.json({
+      ...result,
+      home: getHome(userId),
+    });
+  } catch (err) {
+    console.error('Erreur /api/message:', err);
+    res.status(500).json({ error: 'Erreur interne' });
+  }
 });
 
 // Écran principal

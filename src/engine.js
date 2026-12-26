@@ -9,6 +9,7 @@ import {
   BADGES,
   WEEKLY_REVIEW_QUESTIONS,
 } from './reference.js';
+import { isLLMEnabled, generateMicroAction } from './llm.js';
 
 // ---------------------------------------------------------------------------
 // Utilitaires
@@ -330,8 +331,11 @@ export function startCapsule(userId) {
 
 /**
  * Rituel d'ancrage (§15) : transforme une réponse en micro-action.
+ * Si le LLM est branché (ANTHROPIC_API_KEY présente), il raffine la réponse
+ * en une micro-action plus concrète ; sinon la réponse est utilisée telle quelle.
+ * Toute défaillance du LLM retombe silencieusement sur le comportement à règles.
  */
-export function anchor(userId, answer) {
+export async function anchor(userId, answer) {
   const profile = getProfile(userId);
   const vague = isVague(answer);
 
@@ -349,13 +353,32 @@ export function anchor(userId, answer) {
     };
   }
 
+  // Raffinage LLM optionnel de la micro-action.
+  let title = answer.trim();
+  let aiUsed = false;
+  if (isLLMEnabled()) {
+    const resource = profile.current_resource
+      ? db.prepare('SELECT * FROM resources WHERE id = ?').get(profile.current_resource)
+      : null;
+    const refined = await generateMicroAction({ profile, resource, userText: answer });
+    if (refined) {
+      title = refined;
+      aiUsed = true;
+    }
+  }
+
   const task = createTask(userId, {
-    title: answer,
+    title,
     description: `Micro-action issue de la capsule « ${profile.current_resource || ''} »`,
-    source: 'anchor',
+    source: aiUsed ? 'anchor_ai' : 'anchor',
   });
 
-  logActivity(userId, 'TASK_CREATED', `Micro-action créée : ${task.title}`, { task_id: task.task_id });
+  logActivity(
+    userId,
+    'TASK_CREATED',
+    `Micro-action créée (${aiUsed ? 'IA' : 'règles'}) : ${task.title}`,
+    { task_id: task.task_id, ai: aiUsed }
+  );
 
   return {
     messages: [
@@ -367,6 +390,7 @@ export function anchor(userId, answer) {
     quickReplies: ['Accepter', 'Modifier', 'Reporter', 'Abandonner'],
     task,
     created: true,
+    aiUsed,
   };
 }
 
@@ -590,7 +614,7 @@ export function getHome(userId) {
 // ---------------------------------------------------------------------------
 // ROUTEUR DE MESSAGE PRINCIPAL
 // ---------------------------------------------------------------------------
-export function handleMessage(userId, text, state = {}) {
+export async function handleMessage(userId, text, state = {}) {
   const profile = getProfile(userId);
   const s = (text || '').trim().toLowerCase();
 
@@ -635,7 +659,7 @@ export function handleMessage(userId, text, state = {}) {
 
   // Mode ancrage
   if (state.mode === 'anchor') {
-    return anchor(userId, text);
+    return await anchor(userId, text);
   }
 
   // Réponse à une tâche active
@@ -669,5 +693,5 @@ export function handleMessage(userId, text, state = {}) {
   }
 
   // Réponse libre → ancrage par défaut
-  return anchor(userId, text);
+  return await anchor(userId, text);
 }

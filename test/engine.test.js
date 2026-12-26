@@ -5,9 +5,13 @@ import assert from 'node:assert/strict';
 // (qui ouvrent la base au chargement du module). D'où les imports dynamiques.
 process.env.ELAN_DB_PATH = ':memory:';
 
+// Pas de clé API en test : le LLM est désactivé, on vérifie donc le repli règles.
+delete process.env.ANTHROPIC_API_KEY;
+
 const { initSchema } = await import('../src/db.js');
 const { seed } = await import('../src/seed.js');
 const engine = await import('../src/engine.js');
+const { isLLMEnabled } = await import('../src/llm.js');
 const { BLOCKERS, STATUSES } = await import('../src/reference.js');
 
 initSchema();
@@ -30,7 +34,11 @@ test('normalize() renvoie null sur une entrée vide', () => {
   assert.equal(engine.normalize(null, BLOCKERS), null);
 });
 
-test('boucle complète : onboarding → reco → micro-action → streak', () => {
+test('LLM désactivé sans clé API (repli règles)', () => {
+  assert.equal(isLLMEnabled(), false);
+});
+
+test('boucle complète : onboarding → reco → micro-action → streak', async () => {
   const userId = 'test_user_' + Date.now();
   engine.getOrCreateUser(userId, 'Testeur');
 
@@ -51,9 +59,10 @@ test('boucle complète : onboarding → reco → micro-action → streak', () =>
   const reco = engine.recommend(userId);
   assert.ok(reco.resource, 'une ressource doit être recommandée');
 
-  // Micro-action concrète (non vague) → tâche créée
-  const res = engine.anchor(userId, 'Écrire les noms de 3 clients potentiels aujourd’hui');
+  // Micro-action concrète (non vague) → tâche créée. Sans clé : source = 'anchor'.
+  const res = await engine.anchor(userId, 'Écrire les noms de 3 clients potentiels aujourd’hui');
   assert.equal(res.created, true);
+  assert.equal(res.aiUsed, false);
   assert.ok(res.task.task_id);
 
   // Compléter → 1 action faite, streak ≥ 1
@@ -63,9 +72,9 @@ test('boucle complète : onboarding → reco → micro-action → streak', () =>
   assert.ok(stats.streak >= 1);
 });
 
-test('anchor() refuse une réponse vague', () => {
+test('anchor() refuse une réponse vague', async () => {
   const userId = 'vague_' + Date.now();
   engine.getOrCreateUser(userId, 'Vague');
-  const r = engine.anchor(userId, 'je vais essayer');
+  const r = await engine.anchor(userId, 'je vais essayer');
   assert.equal(r.created, false);
 });
