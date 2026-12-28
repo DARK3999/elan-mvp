@@ -11,7 +11,7 @@
 
 ---
 
-## 1) Relance WhatsApp — INF (01 51 07 88 88) — J+4
+## 1) Relance WhatsApp — INF (01 51 07 88 88) — J+4 — ✅ ENVOYÉE (28/12, avec vidéo)
 
 > Bonjour, je me permets un petit rappel au sujet de **GBÈ** (e-mail envoyé le 24/12 à inf.contact@presidence.bj) : un outil citoyen **anonyme** contre les violences faites aux femmes, **à la voix**, en complément du 114. Voici une courte démo (40 s) 👉 *[joindre la vidéo]*. Seriez-vous ouverts à un échange de 15 min quand cela vous convient ? Merci beaucoup. 🙏
 
