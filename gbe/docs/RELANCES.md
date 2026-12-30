@@ -13,6 +13,13 @@
 
 ## 1) Relance WhatsApp — INF (01 51 07 88 88) — J+4 — ✅ ENVOYÉE (28/12, avec vidéo)
 
+> **30/12 — L'INF a RÉPONDU sur WhatsApp.** Réponse = formulaire-type de prise en charge
+> de plainte (infos victime / mis en cause / objet). Ils avaient lu le message comme un
+> signalement personnel. → Réponse de clarification envoyée (30/12) : Aron n'est pas une
+> victime mais le concepteur de GBÈ ; leur formulaire = exactement ce que GBÈ digitalise ;
+> demande d'un échange de 15 min avec la personne partenariats / plateforme de référencement.
+> **En attente de leur retour.** (Échange sur WhatsApp — non visible par la veille Gmail.)
+
 > Bonjour, je me permets un petit rappel au sujet de **GBÈ** (e-mail envoyé le 24/12 à inf.contact@presidence.bj) : un outil citoyen **anonyme** contre les violences faites aux femmes, **à la voix**, en complément du 114. Voici une courte démo (40 s) 👉 *[joindre la vidéo]*. Seriez-vous ouverts à un échange de 15 min quand cela vous convient ? Merci beaucoup. 🙏
 
 ---
